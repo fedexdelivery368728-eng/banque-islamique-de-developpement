@@ -2579,6 +2579,33 @@ function openExternalTransferCreate(){
               <option value="">Personnalisation ponctuelle</option>
             </select>
 
+            <div style="border:1px solid #c9bce8;border-radius:9px;padding:12px;margin:12px 0;background:#fff">
+              <strong>Catalogue de banques — sélection par pays</strong>
+              <p class="small muted">Référentiel indépendant. Ces banques ne sont pas partenaires ni représentantes de la plateforme BID.</p>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                <div>
+                  <label>Pays du catalogue</label>
+                  <select id="externalIssuerCatalogCountry">
+                    <option value="">Choisir un pays</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Banque du pays sélectionné</label>
+                  <select id="externalIssuerCatalogBank" disabled>
+                    <option value="">Choisir une banque</option>
+                  </select>
+                </div>
+              </div>
+              <div id="externalIssuerCatalogPreview" style="display:none;align-items:center;gap:12px;margin-top:12px;padding:10px;background:#f7f5fb;border-radius:8px">
+                <img id="externalIssuerCatalogLogo" alt="Icône du site de la banque sélectionnée" style="width:58px;height:58px;object-fit:contain;background:white;border:1px solid #ddd;border-radius:8px;padding:5px">
+                <div>
+                  <strong id="externalIssuerCatalogPreviewName"></strong>
+                  <div class="small" id="externalIssuerCatalogPreviewAddress"></div>
+                  <div class="small muted">Icône du site officiel — aperçu indicatif</div>
+                </div>
+              </div>
+            </div>
+
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
               <div>
                 <label>Pays de la banque émettrice</label>
@@ -2866,6 +2893,7 @@ function openExternalTransferCreate(){
 
   loadExternalTransferUsers();
   loadExternalTransferProfiles();
+  initIssuerBankCatalog();
 
 }
 
@@ -2979,6 +3007,7 @@ async function loadExternalTransferProfiles(){
       $('externalIssuerBankAddress').value=profile.bank_address||'';
       $('externalIssuerBankBic').value=profile.bank_bic||'';
       $('externalSenderDisplayName').value=profile.sender_display_name||'';
+      syncIssuerBankCatalogFromFields();
     };
   }catch(error){
     console.error('Chargement des profils émetteurs impossible',error);
@@ -5581,6 +5610,130 @@ if(document.body && 'MutationObserver' in window){
 let customQrInstance=null;
 function generateCustomQr(){const value=document.getElementById('customQrContent').value.trim(),out=document.getElementById('customQrResult');out.replaceChildren();if(!value){out.textContent='Saisissez un texte ou un lien.';return;}if(typeof QRCode==='undefined'){out.textContent='La librairie QR ne s’est pas chargée. Vérifiez la connexion puis réessayez.';return;}const size=Number(document.getElementById('customQrSize').value)||256, color=document.getElementById('customQrColor').value||'#073d34',holder=document.createElement('div');holder.id='customQrCanvas';holder.style.cssText='display:inline-block;padding:12px;background:white;border:1px solid #dce5e1;border-radius:10px';out.appendChild(holder);try{customQrInstance=new QRCode(holder,{text:value,width:size,height:size,colorDark:color,colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});const p=document.createElement('p');p.className='muted';p.textContent='QR généré. Scannez-le pour vérifier son contenu.';out.appendChild(p);}catch(e){out.textContent='Échec de génération. Essayez un contenu plus court.';}}
 function downloadCustomQr(){const holder=document.getElementById('customQrCanvas');if(!holder){alert('Générez d’abord un QR code.');return;}const canvas=holder.querySelector('canvas'),img=holder.querySelector('img'),url=canvas?canvas.toDataURL('image/png'):img?img.src:null;if(!url){alert('Le QR n’est pas prêt.');return;}const a=document.createElement('a');a.href=url;a.download='code-qr-personnalise.png';document.body.appendChild(a);a.click();a.remove();}
+
+
+// ISSUER_BANK_CATALOG_V1 — catalogue de référence indépendant.
+// Les BIC ne sont pas préremplis : ils doivent être confirmés auprès des banques.
+const ISSUER_BANK_CATALOG_V1 = [
+  {country:"Maroc", banks:[
+    {name:"Attijariwafa bank", address:"2, boulevard Moulay Youssef, Casablanca, Maroc", domain:"attijariwafabank.com"},
+    {name:"BANK OF AFRICA", address:"140, avenue Hassan II, Casablanca, Maroc", domain:"bankofafrica.ma"}
+  ]},
+  {country:"Cameroun", banks:[
+    {name:"Afriland First Bank", address:"1063, place de l’Indépendance, Yaoundé, Cameroun", domain:"afrilandfirstbank.com"},
+    {name:"BICEC", address:"Avenue du Général-de-Gaulle, Bonanjo, Douala, Cameroun", domain:"bicec.com"}
+  ]},
+  {country:"France", banks:[
+    {name:"BNP Paribas", address:"16, boulevard des Italiens, 75009 Paris, France", domain:"group.bnpparibas"},
+    {name:"Société Générale", address:"29, boulevard Haussmann, 75009 Paris, France", domain:"societegenerale.com"}
+  ]},
+  {country:"Émirats arabes unis", banks:[
+    {name:"Emirates NBD", address:"Baniyas Road, Deira, Dubaï, Émirats arabes unis", domain:"emiratesnbd.com"},
+    {name:"First Abu Dhabi Bank", address:"Al Qurm Business Park, Abu Dhabi, Émirats arabes unis", domain:"bankfab.com"}
+  ]},
+  {country:"Canada", banks:[
+    {name:"Royal Bank of Canada (RBC)", address:"200 Bay Street, Toronto, Ontario, Canada", domain:"rbc.com"},
+    {name:"Bank of Montreal (BMO)", address:"100 King Street West, Toronto, Ontario, Canada", domain:"bmo.com"}
+  ]},
+  {country:"États-Unis", banks:[
+    {name:"JPMorgan Chase", address:"270 Park Avenue, New York, NY, États-Unis", domain:"jpmorganchase.com"},
+    {name:"Bank of America", address:"100 North Tryon Street, Charlotte, NC, États-Unis", domain:"bankofamerica.com"}
+  ]},
+  {country:"Israël", banks:[
+    {name:"Bank Leumi", address:"3, Abba Hillel Silver Street, Lod, Israël", domain:"leumi.co.il"},
+    {name:"Bank Hapoalim", address:"63, Yehuda Halevi Street, Tel Aviv, Israël", domain:"bankhapoalim.com"}
+  ]},
+  {country:"Royaume-Uni", banks:[
+    {name:"HSBC UK", address:"1 Centenary Square, Birmingham, Royaume-Uni", domain:"hsbc.com"},
+    {name:"Barclays", address:"1 Churchill Place, Londres, Royaume-Uni", domain:"home.barclays"}
+  ]},
+  {country:"Îles Caïmans", banks:[
+    {name:"Cayman National Bank", address:"200 Elgin Avenue, George Town, Grand Cayman, Îles Caïmans", domain:"caymannational.com"},
+    {name:"Butterfield Bank (Cayman)", address:"12 Albert Panton Street, George Town, Grand Cayman, Îles Caïmans", domain:"butterfieldgroup.com"}
+  ]},
+  {country:"Arabie saoudite", banks:[
+    {name:"Saudi National Bank", address:"King Fahd Road, Al Aqeeq, Riyad, Arabie saoudite", domain:"alahli.com"},
+    {name:"Al Rajhi Bank", address:"8467 King Fahd Road, Al Muruj, Riyad, Arabie saoudite", domain:"alrajhibank.com.sa"}
+  ]},
+  {country:"Qatar", banks:[
+    {name:"Qatar National Bank (QNB)", address:"QNB Tower, West Bay, Doha, Qatar", domain:"qnb.com"},
+    {name:"Commercial Bank of Qatar", address:"Commercial Bank Plaza, Al Dafna, Doha, Qatar", domain:"cbq.qa"}
+  ]}
+];
+
+function initIssuerBankCatalog(){
+  const countrySelect=document.getElementById('externalIssuerCatalogCountry');
+  const bankSelect=document.getElementById('externalIssuerCatalogBank');
+  if(!countrySelect || !bankSelect) return;
+
+  countrySelect.innerHTML='<option value="">Choisir un pays</option>';
+  ISSUER_BANK_CATALOG_V1.forEach(item=>{
+    const option=document.createElement('option');
+    option.value=item.country;
+    option.textContent=item.country;
+    countrySelect.appendChild(option);
+  });
+
+  countrySelect.onchange=()=>{
+    const country=ISSUER_BANK_CATALOG_V1.find(x=>x.country===countrySelect.value);
+    bankSelect.innerHTML='<option value="">Choisir une banque</option>';
+    bankSelect.disabled=!country;
+    const preview=document.getElementById('externalIssuerCatalogPreview');
+    if(preview) preview.style.display='none';
+    if(!country) return;
+
+    country.banks.forEach((bank,index)=>{
+      const option=document.createElement('option');
+      option.value=String(index);
+      option.textContent=bank.name;
+      bankSelect.appendChild(option);
+    });
+
+    $('externalIssuerCountry').value=country.country;
+  };
+
+  bankSelect.onchange=()=>{
+    const country=ISSUER_BANK_CATALOG_V1.find(x=>x.country===countrySelect.value);
+    const bank=country && country.banks[Number(bankSelect.value)];
+    if(!bank) return;
+
+    $('externalIssuerCountry').value=country.country;
+    $('externalIssuerBankName').value=bank.name;
+    $('externalIssuerBankAddress').value=bank.address;
+    $('externalIssuerBankBic').value='';
+
+    const preview=document.getElementById('externalIssuerCatalogPreview');
+    const logo=document.getElementById('externalIssuerCatalogLogo');
+    document.getElementById('externalIssuerCatalogPreviewName').textContent=bank.name;
+    document.getElementById('externalIssuerCatalogPreviewAddress').textContent=bank.address;
+    logo.src='https://www.google.com/s2/favicons?domain='+encodeURIComponent(bank.domain)+'&sz=128';
+    logo.onerror=()=>{logo.style.display='none';};
+    logo.onload=()=>{logo.style.display='block';};
+    preview.style.display='flex';
+  };
+}
+
+function syncIssuerBankCatalogFromFields(){
+  const countrySelect=document.getElementById('externalIssuerCatalogCountry');
+  const bankSelect=document.getElementById('externalIssuerCatalogBank');
+  if(!countrySelect || !bankSelect) return;
+
+  const countryValue=$('externalIssuerCountry').value.trim();
+  const bankValue=$('externalIssuerBankName').value.trim();
+  const country=ISSUER_BANK_CATALOG_V1.find(x=>
+    x.country.toLowerCase()===countryValue.toLowerCase()
+  );
+  if(!country) return;
+
+  countrySelect.value=country.country;
+  countrySelect.dispatchEvent(new Event('change'));
+  const index=country.banks.findIndex(x=>x.name.toLowerCase()===bankValue.toLowerCase());
+  if(index>=0){
+    bankSelect.value=String(index);
+    bankSelect.dispatchEvent(new Event('change'));
+  }
+}
+
 </script>
 
 </body>
