@@ -170,6 +170,26 @@ addExternalTransferColumn("ALTER TABLE external_transfers ADD COLUMN sender_bank
 addExternalTransferColumn("ALTER TABLE external_transfers ADD COLUMN sender_rib TEXT NOT NULL DEFAULT ''");
 addExternalTransferColumn("ALTER TABLE external_transfers ADD COLUMN sender_iban TEXT NOT NULL DEFAULT ''");
 
+// Coordonnées personnalisées de la banque émettrice.
+// sender_rib reste réservé au RIB du compte client.
+addExternalTransferColumn("ALTER TABLE external_transfers ADD COLUMN sender_bank_country TEXT NOT NULL DEFAULT ''");
+addExternalTransferColumn("ALTER TABLE external_transfers ADD COLUMN sender_display_name TEXT NOT NULL DEFAULT ''");
+addExternalTransferColumn("ALTER TABLE external_transfers ADD COLUMN sender_bank_rib TEXT NOT NULL DEFAULT ''");
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS admin_transfer_profiles (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  profile_name TEXT NOT NULL,
+  country TEXT NOT NULL DEFAULT '',
+  bank_name TEXT NOT NULL DEFAULT '',
+  bank_address TEXT NOT NULL DEFAULT '',
+  bank_bic TEXT NOT NULL DEFAULT '',
+  sender_display_name TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+`);
+
 addUserColumn("ALTER TABLE users ADD COLUMN first_name TEXT");
 addUserColumn("ALTER TABLE users ADD COLUMN last_name TEXT");
 addUserColumn("ALTER TABLE users ADD COLUMN birth_date TEXT");
@@ -732,12 +752,12 @@ function localizeTransferStatus(value,lang){
 }
 async function generateExternalTransferPdf(transfer, sourceUser, lang='fr'){
   const translations={
-    fr:{bank:'Banque Islamique de Développement',title:'ATTESTATION DE VIREMENT',date:'Date',transfer:'Virement n°',reference:'Réf.',senderSection:'ÉMETTEUR',beneficiarySection:'BÉNÉFICIAIRE',name:'Nom',country:'Pays',address:'Adresse',bankLabel:'Banque',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'Montant',status:'Statut du virement',pending:'En attente de justificatif',reason:'Motif',condition:'Condition du virement',verification:'Vérification en ligne',footer:'Document de démonstration — non officiel. Le QR code ouvre la page de vérification.'},
-    en:{bank:'Islamic Development Bank',title:'TRANSFER CERTIFICATE',date:'Date',transfer:'Transfer no.',reference:'Reference',senderSection:'SENDER',beneficiarySection:'BENEFICIARY',name:'Name',country:'Country',address:'Address',bankLabel:'Bank',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'Amount',status:'Transfer status',pending:'Awaiting supporting documents',reason:'Reason',condition:'Transfer conditions',verification:'Online verification',footer:'Demonstration document — not official. The QR code opens the verification page.'},
-    ar:{bank:'بنك التنمية الإسلامي',title:'شهادة تحويل',date:'التاريخ',transfer:'رقم التحويل',reference:'المرجع',senderSection:'المرسِل',beneficiarySection:'المستفيد',name:'الاسم',country:'البلد',address:'العنوان',bankLabel:'البنك',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'المبلغ',status:'حالة التحويل',pending:'بانتظار المستندات الداعمة',reason:'السبب',condition:'شروط التحويل',verification:'التحقق عبر الإنترنت',footer:'مستند تجريبي غير رسمي. يفتح رمز QR صفحة التحقق.'}
+    fr:{bank:'Banque Islamique de Développement',title:'ATTESTATION DE VIREMENT',date:'Date',transfer:'Virement n°',reference:'Réf.',senderSection:'ÉMETTEUR',beneficiarySection:'BÉNÉFICIAIRE',name:'Nom',displayName:'Nom affiché',country:'Pays',address:'Adresse',bankLabel:'Banque',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'Montant',status:'Statut du virement',pending:'En attente de justificatif',reason:'Motif',condition:'Condition du virement',verification:'Vérification en ligne',footer:'Document de démonstration — non officiel. Le QR code ouvre la page de vérification.'},
+    en:{bank:'Islamic Development Bank',title:'TRANSFER CERTIFICATE',date:'Date',transfer:'Transfer no.',reference:'Reference',senderSection:'SENDER',beneficiarySection:'BENEFICIARY',name:'Name',displayName:'Display name',country:'Country',address:'Address',bankLabel:'Bank',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'Amount',status:'Transfer status',pending:'Awaiting supporting documents',reason:'Reason',condition:'Transfer conditions',verification:'Online verification',footer:'Demonstration document — not official. The QR code opens the verification page.'},
+    ar:{bank:'بنك التنمية الإسلامي',title:'شهادة تحويل',date:'التاريخ',transfer:'رقم التحويل',reference:'المرجع',senderSection:'المرسِل',beneficiarySection:'المستفيد',name:'الاسم',displayName:'الاسم المعروض',country:'البلد',address:'العنوان',bankLabel:'البنك',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'المبلغ',status:'حالة التحويل',pending:'بانتظار المستندات الداعمة',reason:'السبب',condition:'شروط التحويل',verification:'التحقق عبر الإنترنت',footer:'مستند تجريبي غير رسمي. يفتح رمز QR صفحة التحقق.'}
   };
   const t=translations[lang]||translations.fr;
-  const originCountry=String(sourceUser?.bank_country||transfer.bank_origin_country||transfer.sender_bank_country||'').trim().toLowerCase();
+  const originCountry=String(transfer.sender_bank_country||transfer.bank_origin_country||sourceUser?.bank_country||'').trim().toLowerCase();
   const countryName=value=>{
     const v=String(value||'').trim(), k=v.toLowerCase();
     if(['ma','mar','maroc','morocco'].includes(k)) return lang==='en'?'Morocco':lang==='ar'?'المغرب':'Maroc';
@@ -766,11 +786,14 @@ async function generateExternalTransferPdf(transfer, sourceUser, lang='fr'){
   const amount=(Number(transfer.amount_cents||0)/100).toLocaleString(lang==='en'?'en-US':lang==='ar'?'ar':'fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+(transfer.currency||'USD');
   const date=transfer.created_at?new Date(transfer.created_at).toLocaleString(lang==='en'?'en-GB':lang==='ar'?'ar':'fr-FR'):'—';
   // Le pays du compte source prime sur les anciennes valeurs par défaut du virement.
-  const issuerBank=isDubai?issuerDefaults.bank:(transfer.sender_bank_name||issuerDefaults.bank);
-  const issuerAddress=isDubai?issuerDefaults.address:(transfer.sender_bank_address||issuerDefaults.address);
-  const issuerBic=isDubai?issuerDefaults.bic:(transfer.sender_bank_bic||sourceUser?.bic||issuerDefaults.bic);
+  const issuerBank=String(transfer.sender_bank_name||issuerDefaults.bank);
+  const issuerAddress=String(transfer.sender_bank_address||issuerDefaults.address);
+  const issuerBic=String(transfer.sender_bank_bic||issuerDefaults.bic);
+  const issuerCountry=String(transfer.sender_bank_country||transfer.bank_origin_country||issuerDefaults.country);
+  const issuerRib=String(transfer.sender_bank_rib||'—');
+  const senderDisplayName=String(transfer.sender_display_name||sourceUser?.name||sourceUser?.email||'—');
   const sourceName=sourceUser?.name||sourceUser?.email||'—';
-  const headerTitle=isDubai?'Dubai Islamic Bank (DIB)':t.bank;
+  const headerTitle=issuerBank;
   const headerAddress=isDubai?'شارع المكتوم، بور سعيد، ديرة، ص.ب 1080، دبي، الإمارات العربية المتحدة':issuerAddress;
   const rtl=isDubai||lang==='ar';
   doc.font(fontPath).fillColor('#073d34');
@@ -779,8 +802,8 @@ async function generateExternalTransferPdf(transfer, sourceUser, lang='fr'){
     doc.image(logoPath,476,20,{fit:[66,58]});
   }
   // Nom de la banque en deux langues, avec un véritable retour à la ligne.
-  const bankLabelFr=isDubai?'Dubai Islamic Bank (DIB)':'Banque Islamique de Développement';
-  const bankLabelAr=isDubai?'بنك دبي الإسلامي':'البنك الإسلامي للتنمية';
+  const bankLabelFr=issuerBank;
+  const bankLabelAr=isDubai?'بنك دبي الإسلامي':issuerBank;
   // Les deux en-têtes affichent les mêmes deux lignes bilingues.
   doc.font(fontPath).fontSize(7.5).fillColor('#073d34').text(bankLabelFr,8,81,{width:145,align:'center',lineBreak:false});
   doc.font(fontPath).fontSize(8).fillColor('#073d34').text(bankLabelAr,8,94,{width:145,align:'center',lineBreak:false});
@@ -801,7 +824,15 @@ async function generateExternalTransferPdf(transfer, sourceUser, lang='fr'){
     return y+18;
   }
   let ly=242,ry=242;
-  ly=block(t.senderSection,[[t.name,sourceName],[t.iban,transfer.sender_iban||sourceUser?.iban||'—'],[t.bankLabel,issuerBank],[t.country,countryName(sourceUser?.bank_country||transfer.bank_origin_country||transfer.sender_bank_country||issuerDefaults.country)]],left,ly);
+  ly=block(t.senderSection,[
+    [t.name,sourceName],
+    [t.displayName,senderDisplayName],
+    [t.bankLabel,issuerBank],
+    [t.country,countryName(issuerCountry)],
+    [t.address,issuerAddress],
+    [t.bic,issuerBic],
+    [t.rib,issuerRib+' — DEMONSTRATION ONLY / INUTILISABLE'],
+  ],left,ly);
   ry=block(t.beneficiarySection,[[t.name,transfer.beneficiary_name],[t.iban,transfer.iban||transfer.account_no||'—'],[t.bankLabel,transfer.bank_name||'—'],[t.country,countryName(transfer.beneficiary_country)]],right,ry);
   const statusY=Math.max(ly,ry)+18;
   doc.font(lang==='ar'?fontPath:'Helvetica-Bold').fontSize(14).fillColor('#073d34').text(t.status,45,statusY,{width:480});
@@ -3540,6 +3571,53 @@ app.get('/api/admin/external-transfers/:id/pdf',adminAuth,async (req,res)=>{
   }
 });
 
+
+app.get('/api/admin/external-transfer-profiles',adminAuth,(req,res)=>{
+  try{
+    const profiles=db.prepare(`
+      SELECT id,profile_name,country,bank_name,bank_address,bank_bic,
+             sender_display_name
+      FROM admin_transfer_profiles
+      ORDER BY profile_name COLLATE NOCASE
+    `).all();
+    res.json(profiles);
+  }catch(error){
+    console.error('EXTERNAL_TRANSFER_PROFILES_GET_FAILED',error);
+    res.status(500).json({error:'PROFILES_LOAD_FAILED'});
+  }
+});
+
+app.post('/api/admin/external-transfer-profiles',adminAuth,(req,res)=>{
+  try{
+    const profileName=String(req.body.profileName||'').trim();
+    const country=String(req.body.country||'').trim();
+    const bankName=String(req.body.bankName||'').trim();
+    const bankAddress=String(req.body.bankAddress||'').trim();
+    const bankBic=String(req.body.bankBic||'').trim();
+    const senderDisplayName=String(req.body.senderDisplayName||'').trim();
+
+    if(!profileName||!country||!bankName||!bankAddress){
+      return res.status(400).json({error:'PROFILE_FIELDS_REQUIRED'});
+    }
+
+    const now=new Date().toISOString();
+    const result=db.prepare(`
+      INSERT INTO admin_transfer_profiles(
+        profile_name,country,bank_name,bank_address,bank_bic,
+        sender_display_name,created_at,updated_at
+      ) VALUES(?,?,?,?,?,?,?,?)
+    `).run(
+      profileName,country,bankName,bankAddress,bankBic,
+      senderDisplayName,now,now
+    );
+
+    res.json({ok:true,profileId:Number(result.lastInsertRowid)});
+  }catch(error){
+    console.error('EXTERNAL_TRANSFER_PROFILE_SAVE_FAILED',error);
+    res.status(500).json({error:'PROFILE_SAVE_FAILED'});
+  }
+});
+
 app.post('/api/admin/external-transfers',adminAuth,(req,res)=>{
   try{
 
@@ -3607,31 +3685,62 @@ app.post('/api/admin/external-transfers',adminAuth,(req,res)=>{
 
     const sourceCountry=String(sourceUser.bank_country||sourceUser.country||'MA').trim().toUpperCase();
     const sourceIsDubai=/^(AE|UAE)$/.test(sourceCountry);
-    const senderBankName=sourceIsDubai?'Dubai Islamic Bank (DIB)':'Banque Islamique de Développement';
-    const senderBankAddress=sourceIsDubai
-      ? 'Head Office Building 2, Al Maktoum Road, Deira, Dubai, United Arab Emirates'
-      : '10, Avenue du Développement, Casablanca, Maroc';
-    const senderBankBic=String(sourceUser.bic||'').trim();
+
+    const issuerCountry=String(req.body.issuerCountry||sourceCountry).trim();
+    const senderBankName=String(req.body.issuerBankName||(
+      sourceIsDubai?'Dubai Islamic Bank (DIB)':'Banque Islamique de Développement'
+    )).trim();
+    const senderBankAddress=String(req.body.issuerBankAddress||(
+      sourceIsDubai
+        ? 'Head Office Building 2, Al Maktoum Road, Deira, Dubai, United Arab Emirates'
+        : '10, Avenue du Développement, Casablanca, Maroc'
+    )).trim();
+    const senderBankBic=String(req.body.issuerBankBic||'').trim();
+    const senderDisplayName=String(req.body.senderDisplayName||'').trim();
+
+    if(!issuerCountry||!senderBankName||!senderBankAddress){
+      return res.status(400).json({error:'ISSUER_BANK_FIELDS_REQUIRED'});
+    }
+
+    // Identifiant fictif, sans valeur bancaire ni capacité de paiement.
+    const demoCountry=issuerCountry.toUpperCase()
+      .replace(/[^A-Z0-9]/g,'').slice(0,8)||'XX';
+    const demoBank=senderBankName.normalize('NFD')
+      .replace(/[\u0300-\u036f]/g,'')
+      .toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10)||'BANK';
+    const demoRandom=require('crypto').randomBytes(5).toString('hex').toUpperCase();
+    const senderBankRib='DEMO-'+demoCountry+'-'+demoBank+'-'+demoRandom;
+
+    // Ces deux champs restent les coordonnées réelles du compte client.
     const senderRib=[sourceUser.rib_account_number,sourceUser.rib_key].filter(Boolean).join('');
     const senderIban=String(sourceUser.iban||'').trim();
     const now=new Date().toISOString();
+
     const insertValues=[
       'admin',sourceUserId,adminId,beneficiaryName,beneficiaryCountry,bankName,bankAddress,bic,
       accountNo,iban,bic,amountCents,currency,reason,beneficiaryEmail,beneficiaryPhone,
-      notificationMethod,notificationLanguage,sourceCountry,senderBankAddress,senderBankName,
+      notificationMethod,notificationLanguage,issuerCountry,senderBankAddress,senderBankName,
       senderBankAddress,senderBankBic,senderRib,senderIban,'pending_verification',conditionText,0,
-      '','','',now,now
+      '','','',issuerCountry,senderDisplayName,senderBankRib,now,now
     ];
-    const result=db.prepare(`
-      INSERT INTO external_transfers(
-        source_type,source_user_id,source_admin_id,beneficiary_name,beneficiary_country,
-        bank_name,bank_address,bank_bic,account_no,iban,bic,amount_cents,currency,reason,
-        beneficiary_email,beneficiary_phone,notification_method,notification_language,
-        bank_origin_country,bank_origin_address,sender_bank_name,sender_bank_address,
-        sender_bank_bic,sender_rib,sender_iban,status,condition_text,condition_completed,
-        provider,provider_transfer_id,provider_status,created_at,updated_at
-      ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-    `).run(...insertValues);
+
+    const insertColumns=[
+      'source_type','source_user_id','source_admin_id','beneficiary_name','beneficiary_country',
+      'bank_name','bank_address','bank_bic','account_no','iban','bic','amount_cents','currency','reason',
+      'beneficiary_email','beneficiary_phone','notification_method','notification_language',
+      'bank_origin_country','bank_origin_address','sender_bank_name','sender_bank_address',
+      'sender_bank_bic','sender_rib','sender_iban','status','condition_text','condition_completed',
+      'provider','provider_transfer_id','provider_status','sender_bank_country',
+      'sender_display_name','sender_bank_rib','created_at','updated_at'
+    ];
+
+    if(insertColumns.length!==insertValues.length){
+      throw new Error('Nombre de colonnes et de valeurs incohérent.');
+    }
+
+    const result=db.prepare(
+      `INSERT INTO external_transfers(${insertColumns.join(',')}) VALUES(${insertColumns.map(()=>'?').join(',')})`
+    ).run(...insertValues);
 
     createTransferTracking({type:'external',transferId:Number(result.lastInsertRowid),userId:sourceUser.id,email:sourceUser.email,name:sourceUser.name,language:notificationLanguage,reference:'EXT-'+String(result.lastInsertRowid).padStart(8,'0'),status:'En cours de traitement'});
     res.json({
@@ -4961,9 +5070,14 @@ app.get('/verification/:orderNumber',(req,res)=>{
 
     const lang=['fr','en','ar'].includes(String(transfer.notification_language||'').toLowerCase()) ? String(transfer.notification_language).toLowerCase() : 'fr';
     const orderNumberDisplay='OV-'+String(transfer.id).padStart(8,'0');
-    const origin=String(transfer.bank_origin_country||transfer.source_bank_country||'').trim().toLowerCase();
+    const origin=String(transfer.sender_bank_country||transfer.bank_origin_country||transfer.source_bank_country||'').trim().toLowerCase();
     const isDubai=['ae','uae','united arab emirates','emirats arabes unis','emirates'].includes(origin)||/dubai|dubaï|الإمارات/.test(origin);
-    const issuerBank=isDubai?(lang==='ar'?'بنك دبي الإسلامي':'Dubai Islamic Bank (DIB)'):(lang==='ar'?'البنك الإسلامي للتنمية':lang==='en'?'Islamic Development Bank':'Banque Islamique de Développement');
+    const issuerBank=String(transfer.sender_bank_name||(isDubai?(lang==='ar'?'بنك دبي الإسلامي':'Dubai Islamic Bank (DIB)'):(lang==='ar'?'البنك الإسلامي للتنمية':lang==='en'?'Islamic Development Bank':'Banque Islamique de Développement')));
+    const issuerCountry=String(transfer.sender_bank_country||transfer.bank_origin_country||transfer.source_bank_country||'—');
+    const issuerAddress=String(transfer.sender_bank_address||transfer.bank_origin_address||'—');
+    const issuerBic=String(transfer.sender_bank_bic||'—');
+    const issuerRib=String(transfer.sender_bank_rib||'—');
+    const senderDisplayName=String(transfer.sender_display_name||transfer.source_user_name||transfer.source_user_email||'—');
     const verifyLabel=lang==='en'?'Transfer certificate verification':lang==='ar'?'التحقق من شهادة التحويل':'Vérification de l’attestation de virement';
     const generalLabel=lang==='en'?'General information':lang==='ar'?'المعلومات العامة':'Informations générales';
 
@@ -5169,15 +5283,25 @@ app.get('/verification/:orderNumber',(req,res)=>{
             <div class="field">
               <div class="label">${lang==='en'?'Country / location':lang==='ar'?'البلد / الموقع':'Pays / implantation'}</div>
               <div class="value">
-                ${esc(transfer.bank_origin_country||transfer.source_bank_country)}
+                ${esc(issuerCountry)}
               </div>
             </div>
 
             <div class="field">
               <div class="label">${lang==='en'?'Address':lang==='ar'?'العنوان':'Adresse'}</div>
               <div class="value">
-                ${esc(transfer.bank_origin_address||(isDubai?'68 Al Maktoum Road, Port Saeed, Deira, P.O. Box 1080, Dubai, United Arab Emirates':'10, Avenue du Développement, Casablanca, Maroc'))}
+                ${esc(issuerAddress)}
               </div>
+            </div>
+
+            <div class="field">
+              <div class="label">BIC / SWIFT</div>
+              <div class="value">${esc(issuerBic)}</div>
+            </div>
+
+            <div class="field">
+              <div class="label">${lang==='en'?'Demo RIB — unusable':lang==='ar'?'رقم تجريبي غير صالح للاستخدام':'RIB fictif — démonstration, inutilisable'}</div>
+              <div class="value">${esc(issuerRib)}</div>
             </div>
 
           </div>
@@ -5189,6 +5313,11 @@ app.get('/verification/:orderNumber',(req,res)=>{
             <div class="field">
               <div class="label">${lang==='en'?'Name':lang==='ar'?'الاسم':'Nom'}</div>
               <div class="value">${esc(sourceName)}</div>
+            </div>
+
+            <div class="field">
+              <div class="label">${lang==='en'?'Display name':lang==='ar'?'الاسم المعروض':'Nom affiché'}</div>
+              <div class="value">${esc(senderDisplayName)}</div>
             </div>
 
             <div class="field">
@@ -5340,7 +5469,7 @@ app.get('/api/transfer-tracking/:token',(req,res)=>{
         }
 
         details={
-          senderName:sender?.name||transfer.sender_bank_name||'',
+          senderName:transfer.sender_display_name||sender?.name||transfer.sender_bank_name||'',
           beneficiaryName:transfer.beneficiary_name||'',
           beneficiaryBank:transfer.bank_name||'',
           beneficiaryCountry:transfer.beneficiary_country||'',

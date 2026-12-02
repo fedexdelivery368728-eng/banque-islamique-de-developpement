@@ -2571,6 +2571,48 @@ function openExternalTransferCreate(){
             <div id="externalSourceAccountInfo" class="small muted">Sélectionnez un compte source pour afficher ses coordonnées bancaires.</div>
           </div>
 
+          <div style="grid-column:1/-1;border:1px solid #b9a7df;border-radius:8px;padding:12px;background:#f8f5ff">
+            <h3 style="margin:0 0 10px">Personnalisation de la banque émettrice</h3>
+
+            <label>Profil enregistré</label>
+            <select id="externalIssuerProfile">
+              <option value="">Personnalisation ponctuelle</option>
+            </select>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+              <div>
+                <label>Pays de la banque émettrice</label>
+                <input id="externalIssuerCountry" placeholder="Ex. Maroc, Cameroun, AE">
+              </div>
+              <div>
+                <label>Nom de la banque émettrice</label>
+                <input id="externalIssuerBankName" placeholder="Nom personnalisé">
+              </div>
+              <div style="grid-column:1/-1">
+                <label>Adresse de la banque émettrice</label>
+                <input id="externalIssuerBankAddress" placeholder="Adresse complète">
+              </div>
+              <div>
+                <label>BIC / SWIFT de la banque émettrice</label>
+                <input id="externalIssuerBankBic" placeholder="BIC / SWIFT">
+              </div>
+              <div>
+                <label>Nom d'expéditeur à afficher</label>
+                <input id="externalSenderDisplayName" placeholder="Nom personnalisé">
+              </div>
+            </div>
+
+            <div style="margin-top:10px;padding:9px;background:#eee8fa;border-radius:6px">
+              <strong>RIB fictif de la banque émettrice — démonstration uniquement</strong>
+              <div class="small">Il sera généré par le serveur lors de la création.</div>
+              <div class="small muted">Identifiant non bancaire, inutilisable pour effectuer un paiement. Le RIB réel du client reste séparé.</div>
+            </div>
+
+            <button type="button" onclick="saveExternalTransferProfile()" style="margin-top:10px">
+              Enregistrer ce profil pour réutilisation
+            </button>
+          </div>
+
           <div>
 
             <label>
@@ -2823,6 +2865,7 @@ function openExternalTransferCreate(){
   );
 
   loadExternalTransferUsers();
+  loadExternalTransferProfiles();
 
 }
 
@@ -2888,19 +2931,87 @@ async function loadExternalTransferUsers(){
     const address = /^(AE|UAE)$/.test(countryCode)
       ? '68 Al Maktoum Road, Port Saeed, Deira, P.O. Box 1080, Dubai, United Arab Emirates'
       : '10, Avenue du Développement, Casablanca, Maroc';
+
+    // Préremplir seulement les champs encore vides : ne jamais écraser
+    // une personnalisation saisie ou un profil sélectionné.
+    if (!$('externalIssuerCountry').value.trim()) $('externalIssuerCountry').value=country;
+    if (!$('externalIssuerBankName').value.trim()) $('externalIssuerBankName').value=bank;
+    if (!$('externalIssuerBankAddress').value.trim()) $('externalIssuerBankAddress').value=address;
+    if (!$('externalIssuerBankBic').value.trim()) $('externalIssuerBankBic').value=user.bic||'';
+    if (!$('externalSenderDisplayName').value.trim()) $('externalSenderDisplayName').value=user.name||user.email||'';
+
     info.textContent = [
       'Titulaire : ' + (user.name || user.email || '—'),
       'Banque : ' + bank,
       'Pays : ' + country,
       'Adresse : ' + address,
-      'IBAN : ' + (user.iban || '—'),
-      'RIB : ' + ([user.rib_account_number, user.rib_key].filter(Boolean).join('') || '—'),
+      'IBAN client : ' + (user.iban || '—'),
+      'RIB client : ' + ([user.rib_account_number, user.rib_key].filter(Boolean).join('') || '—'),
       'BIC / SWIFT : ' + (user.bic || '—')
     ].join(' · ');
   };
 
 }
 
+
+
+async function loadExternalTransferProfiles(){
+  const select=$('externalIssuerProfile');
+  if(!select) return;
+
+  try{
+    const profiles=await api('/api/admin/external-transfer-profiles');
+    select.innerHTML='<option value="">Personnalisation ponctuelle</option>';
+
+    profiles.forEach(profile=>{
+      const option=document.createElement('option');
+      option.value=profile.id;
+      option.textContent=profile.profile_name;
+      select.appendChild(option);
+    });
+
+    select.onchange=()=>{
+      const profile=profiles.find(item=>String(item.id)===String(select.value));
+      if(!profile) return;
+
+      $('externalIssuerCountry').value=profile.country||'';
+      $('externalIssuerBankName').value=profile.bank_name||'';
+      $('externalIssuerBankAddress').value=profile.bank_address||'';
+      $('externalIssuerBankBic').value=profile.bank_bic||'';
+      $('externalSenderDisplayName').value=profile.sender_display_name||'';
+    };
+  }catch(error){
+    console.error('Chargement des profils émetteurs impossible',error);
+    alert('Impossible de charger les profils de banques émettrices.');
+  }
+}
+
+async function saveExternalTransferProfile(){
+  try{
+    const profileName=prompt('Nom à donner à ce profil réutilisable :');
+    if(!profileName||!profileName.trim()) return;
+
+    const result=await api('/api/admin/external-transfer-profiles',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        profileName:profileName.trim(),
+        country:$('externalIssuerCountry').value.trim(),
+        bankName:$('externalIssuerBankName').value.trim(),
+        bankAddress:$('externalIssuerBankAddress').value.trim(),
+        bankBic:$('externalIssuerBankBic').value.trim(),
+        senderDisplayName:$('externalSenderDisplayName').value.trim()
+      })
+    });
+
+    alert('Profil enregistré.');
+    await loadExternalTransferProfiles();
+    $('externalIssuerProfile').value=String(result.profileId);
+  }catch(error){
+    console.error(error);
+    alert(error.message||'Impossible d’enregistrer le profil.');
+  }
+}
 
 // -----------------------------------------------------
 // CRÉER LE VIREMENT BANCAIRE EXTERNE
@@ -2963,6 +3074,13 @@ async function createExternalTransfer(){
       return;
     }
 
+    if(!$('externalIssuerCountry').value.trim() ||
+       !$('externalIssuerBankName').value.trim() ||
+       !$('externalIssuerBankAddress').value.trim()){
+      alert('Complétez le pays, le nom et l’adresse de la banque émettrice.');
+      return;
+    }
+
     if(!beneficiaryName){
       alert('Saisissez le nom du bénéficiaire.');
       return;
@@ -3022,6 +3140,12 @@ async function createExternalTransfer(){
         body:JSON.stringify({
 
           sourceUserId,
+
+          issuerCountry:$('externalIssuerCountry').value.trim(),
+          issuerBankName:$('externalIssuerBankName').value.trim(),
+          issuerBankAddress:$('externalIssuerBankAddress').value.trim(),
+          issuerBankBic:$('externalIssuerBankBic').value.trim(),
+          senderDisplayName:$('externalSenderDisplayName').value.trim(),
 
           beneficiaryName,
           beneficiaryCountry,
