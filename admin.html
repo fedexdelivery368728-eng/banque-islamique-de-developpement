@@ -2328,8 +2328,6 @@ async function updateExternalTransferStatus(id,status){
     );
 
     await loadExternalTransfers();
-  iaInitCatalog();
-  await iaLoad();
 
   }catch(error){
 
@@ -3667,6 +3665,8 @@ async function start(){
   await loadStats();
   await loadIncomingTransfers();
   await loadExternalTransfers();
+  iaInitCatalog();
+  await iaLoad();
 }
 
 
