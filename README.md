@@ -1,13 +1,13 @@
 # Banque Islamique de Développement — PROTOTYPE
 
-Application bancaire virtuelle de démonstration.
+Application bancaire virtuelle de simulation.
 
 ## Fonctions
 
-- création de comptes fictifs
+- création de comptes simulés
 - connexion / déconnexion
 - solde virtuel en dollars américains (USD)
-- crédit de démonstration de $1,000
+- crédit de simulation de $1,000
 - virements internes simulés
 - bénéficiaires
 - historique avec solde après opération

@@ -275,6 +275,40 @@ app.use(session({
 const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const now=()=>new Date().toISOString();
 
+/* BID_INDEPENDENT_ACCOUNTS_V1 */
+db.exec(`
+CREATE TABLE IF NOT EXISTS independent_accounts (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ reference TEXT UNIQUE,
+ holder TEXT NOT NULL,
+ country TEXT NOT NULL,
+ bank_name TEXT NOT NULL,
+ bank_address TEXT NOT NULL DEFAULT '',
+ currency TEXT NOT NULL,
+ balance_cents INTEGER NOT NULL DEFAULT 0,
+ status TEXT NOT NULL DEFAULT 'active',
+ opened_at TEXT NOT NULL,
+ notes TEXT NOT NULL DEFAULT '',
+ archived_at TEXT,
+ created_at TEXT NOT NULL,
+ updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS independent_account_movements (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ account_id INTEGER NOT NULL,
+ kind TEXT NOT NULL CHECK(kind IN ('opening','credit','debit')),
+ amount_cents INTEGER NOT NULL CHECK(amount_cents >= 0),
+ description TEXT NOT NULL,
+ balance_after_cents INTEGER NOT NULL,
+ created_at TEXT NOT NULL,
+ created_by INTEGER,
+ FOREIGN KEY(account_id) REFERENCES independent_accounts(id)
+);
+CREATE INDEX IF NOT EXISTS idx_independent_movements_account_date
+ ON independent_account_movements(account_id, created_at, id);
+`);
+
+
 function validateExternalBankDetails({accountNo,iban,bic}){
   const cleanIban=String(iban||'').replace(/\s+/g,'').toUpperCase();
   const cleanAccount=String(accountNo||'').trim();
@@ -752,8 +786,8 @@ function localizeTransferStatus(value,lang){
 }
 async function generateExternalTransferPdf(transfer, sourceUser, lang='fr'){
   const translations={
-    fr:{bank:'Banque Islamique de Développement',title:'ATTESTATION DE VIREMENT',date:'Date',transfer:'Virement n°',reference:'Réf.',senderSection:'ÉMETTEUR',beneficiarySection:'BÉNÉFICIAIRE',name:'Nom',displayName:'Nom affiché',country:'Pays',address:'Adresse',bankLabel:'Banque',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'Montant',status:'Statut du virement',pending:'En attente de justificatif',reason:'Motif',condition:'Condition du virement',verification:'Vérification en ligne',footer:'Document de démonstration — non officiel. Le QR code ouvre la page de vérification.'},
-    en:{bank:'Islamic Development Bank',title:'TRANSFER CERTIFICATE',date:'Date',transfer:'Transfer no.',reference:'Reference',senderSection:'SENDER',beneficiarySection:'BENEFICIARY',name:'Name',displayName:'Display name',country:'Country',address:'Address',bankLabel:'Bank',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'Amount',status:'Transfer status',pending:'Awaiting supporting documents',reason:'Reason',condition:'Transfer conditions',verification:'Online verification',footer:'Demonstration document — not official. The QR code opens the verification page.'},
+    fr:{bank:'Banque Islamique de Développement',title:'ATTESTATION DE VIREMENT',date:'Date',transfer:'Virement n°',reference:'Réf.',senderSection:'ÉMETTEUR',beneficiarySection:'BÉNÉFICIAIRE',name:'Nom',displayName:'Nom affiché',country:'Pays',address:'Adresse',bankLabel:'Banque',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'Montant',status:'Statut du virement',pending:'En attente de justificatif',reason:'Motif',condition:'Condition du virement',verification:'Vérification en ligne',footer:'Document de simulation — non officiel. Le QR code ouvre la page de vérification.'},
+    en:{bank:'Islamic Development Bank',title:'TRANSFER CERTIFICATE',date:'Date',transfer:'Transfer no.',reference:'Reference',senderSection:'SENDER',beneficiarySection:'BENEFICIARY',name:'Name',displayName:'Display name',country:'Country',address:'Address',bankLabel:'Bank',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'Amount',status:'Transfer status',pending:'Awaiting supporting documents',reason:'Reason',condition:'Transfer conditions',verification:'Online verification',footer:'Simulation document — not official. The QR code opens the verification page.'},
     ar:{bank:'بنك التنمية الإسلامي',title:'شهادة تحويل',date:'التاريخ',transfer:'رقم التحويل',reference:'المرجع',senderSection:'المرسِل',beneficiarySection:'المستفيد',name:'الاسم',displayName:'الاسم المعروض',country:'البلد',address:'العنوان',bankLabel:'البنك',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'المبلغ',status:'حالة التحويل',pending:'بانتظار المستندات الداعمة',reason:'السبب',condition:'شروط التحويل',verification:'التحقق عبر الإنترنت',footer:'مستند تجريبي غير رسمي. يفتح رمز QR صفحة التحقق.'}
   };
   const t=translations[lang]||translations.fr;
@@ -773,7 +807,7 @@ async function generateExternalTransferPdf(transfer, sourceUser, lang='fr'){
   doc.save();
   doc.rotate(-32,{origin:[297,420]});
   doc.font('Helvetica-Bold').fontSize(34).fillColor('#a7b8b1').opacity(0.22)
-    .text('DEMONSTRATION - NON OFFICIEL',55,405,{width:600,align:'center',lineBreak:false});
+    .text('SIMULATION - NON OFFICIEL',55,405,{width:600,align:'center',lineBreak:false});
   doc.restore();
   doc.opacity(1);
   const chunks=[]; doc.on('data',chunk=>chunks.push(chunk));
@@ -831,7 +865,7 @@ async function generateExternalTransferPdf(transfer, sourceUser, lang='fr'){
     [t.country,countryName(issuerCountry)],
     [t.address,issuerAddress],
     [t.bic,issuerBic],
-    [t.rib,issuerRib+' — DEMONSTRATION ONLY / INUTILISABLE'],
+    [t.rib,issuerRib+' — SIMULATION ONLY / INUTILISABLE'],
   ],left,ly);
   ry=block(t.beneficiarySection,[[t.name,transfer.beneficiary_name],[t.iban,transfer.iban||transfer.account_no||'—'],[t.bankLabel,transfer.bank_name||'—'],[t.country,countryName(transfer.beneficiary_country)]],right,ry);
   const statusY=Math.max(ly,ry)+18;
@@ -970,7 +1004,7 @@ function createTransferTracking({type,transferId,userId,email,name,language,refe
  let row=db.prepare('SELECT * FROM transfer_tracking WHERE transfer_type=? AND transfer_id=?').get(type,Number(transferId));if(row)return row;
  const result=db.prepare('INSERT INTO transfer_tracking(token,transfer_type,transfer_id,user_id,recipient_email,recipient_name,language,reference,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(crypto.randomBytes(24).toString('hex'),type,Number(transferId),Number(userId)||null,String(email||'').trim().toLowerCase(),String(name||'Client'),['fr','en','ar'].includes(language)?language:'fr',String(reference||''),status,now(),now());
  row=db.prepare('SELECT * FROM transfer_tracking WHERE id=?').get(result.lastInsertRowid);
- if(row.recipient_email&&smtpTransport){const url=PUBLIC_BASE_URL+'/suivi-virement/'+encodeURIComponent(row.token);const m={fr:{subject:'Lien de suivi de démonstration',title:'Suivi du virement — démonstration',body:'Un suivi de démonstration a été créé pour la référence '+(row.reference||row.transfer_id)+'. <a href="'+url+'">Ouvrir le suivi</a>. La progression est simulée et ne confirme pas un transfert bancaire réel.'},en:{subject:'Demonstration transfer tracking link',title:'Transfer tracking — demo',body:'A demonstration tracking page was created for reference '+(row.reference||row.transfer_id)+'. <a href="'+url+'">Open tracking</a>. Progress is simulated and does not confirm a real bank transfer.'},ar:{subject:'رابط متابعة تجريبي للتحويل',title:'متابعة التحويل — عرض تجريبي',body:'تم إنشاء متابعة تجريبية للمرجع '+(row.reference||row.transfer_id)+'. <a href="'+url+'">فتح المتابعة</a>. التقدم محاكاة ولا يؤكد تحويلاً مصرفياً حقيقياً.'}}[row.language];sendTransactionEmail({to:row.recipient_email,name:row.recipient_name,subject:m.subject,title:m.title,message:m.body,amountCents:0,balanceCents:0,showBalance:false,language:row.language});}
+ if(row.recipient_email&&smtpTransport){const url=PUBLIC_BASE_URL+'/suivi-virement/'+encodeURIComponent(row.token);const m={fr:{subject:'Lien de suivi de simulation',title:'Suivi du virement — simulation',body:'Un suivi de simulation a été créé pour la référence '+(row.reference||row.transfer_id)+'. <a href="'+url+'">Ouvrir le suivi</a>. La progression est simulée et ne confirme pas un transfert bancaire réel.'},en:{subject:'Simulation transfer tracking link',title:'Transfer tracking — demo',body:'A simulation tracking page was created for reference '+(row.reference||row.transfer_id)+'. <a href="'+url+'">Open tracking</a>. Progress is simulated and does not confirm a real bank transfer.'},ar:{subject:'رابط متابعة تجريبي للتحويل',title:'متابعة التحويل — عرض تجريبي',body:'تم إنشاء متابعة تجريبية للمرجع '+(row.reference||row.transfer_id)+'. <a href="'+url+'">فتح المتابعة</a>. التقدم محاكاة ولا يؤكد تحويلاً مصرفياً حقيقياً.'}}[row.language];sendTransactionEmail({to:row.recipient_email,name:row.recipient_name,subject:m.subject,title:m.title,message:m.body,amountCents:0,balanceCents:0,showBalance:false,language:row.language});}
  return row;
 }
 function trackingProgress(row){if(!row.opened_at)return 0;const nowMs=Date.now(),paused=Number(row.paused_total_ms||0)+(row.paused_at?Math.max(0,nowMs-new Date(row.paused_at).getTime()):0);if(Number(row.released_85)===1&&row.released_at){const released=new Date(row.released_at).getTime();return Math.min(100,85+Math.floor(Math.max(0,nowMs-released-paused)/(3*60*60*1000))*5);}const start=new Date(row.opened_at).getTime();if(!Number.isFinite(start))return 0;return Math.min(85,Math.floor(Math.max(0,nowMs-start-paused)/(3*60*60*1000))*5);}
@@ -987,8 +1021,8 @@ function notifyTrackingStatus(row,status){
   const reference=String(row.reference||row.transfer_id||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   const cancelled=rawStatus==='cancelled';
   const messages={
-    fr:{subject:cancelled?'Virement annulé — suivi de démonstration':'Mise à jour du suivi de démonstration',title:cancelled?'Virement annulé':'Mise à jour du suivi',body:cancelled?'Le virement de démonstration '+reference+' a été annulé. Statut : <strong>'+safeStatus+'</strong>':'Le statut du suivi de démonstration '+reference+' a été mis à jour : <strong>'+safeStatus+'</strong>'},
-    en:{subject:cancelled?'Transfer cancelled — demonstration tracking':'Demonstration tracking update',title:cancelled?'Transfer cancelled':'Tracking update',body:cancelled?'Demonstration transfer '+reference+' has been cancelled. Status: <strong>'+safeStatus+'</strong>.':'The demonstration tracking status for '+reference+' changed to <strong>'+safeStatus+'</strong>.'},
+    fr:{subject:cancelled?'Virement annulé — suivi de simulation':'Mise à jour du suivi de simulation',title:cancelled?'Virement annulé':'Mise à jour du suivi',body:cancelled?'Le virement de simulation '+reference+' a été annulé. Statut : <strong>'+safeStatus+'</strong>':'Le statut du suivi de simulation '+reference+' a été mis à jour : <strong>'+safeStatus+'</strong>'},
+    en:{subject:cancelled?'Transfer cancelled — simulation tracking':'Simulation tracking update',title:cancelled?'Transfer cancelled':'Tracking update',body:cancelled?'Simulation transfer '+reference+' has been cancelled. Status: <strong>'+safeStatus+'</strong>.':'The simulation tracking status for '+reference+' changed to <strong>'+safeStatus+'</strong>.'},
     ar:{subject:cancelled?'إلغاء التحويل — متابعة تجريبية':'تحديث المتابعة التجريبية',title:cancelled?'تم إلغاء التحويل':'تحديث المتابعة',body:cancelled?'تم إلغاء التحويل التجريبي '+reference+'. الحالة: <strong>'+safeStatus+'</strong>':'تم تحديث حالة المتابعة التجريبية '+reference+' إلى <strong>'+safeStatus+'</strong>'}
   }[lang];
   sendTransactionEmail({to:row.recipient_email,name:row.recipient_name,subject:messages.subject,title:messages.title,message:messages.body,amountCents:0,balanceCents:0,showBalance:false,language:lang});
@@ -1082,7 +1116,7 @@ function generateRibData(userId, country = 'MA'){
   const id = Number(userId);
 
   /*
-    Coordonnées synthétiques de démonstration.
+    Coordonnées synthétiques de simulation.
     MA = Maroc ; AE = Émirats arabes unis.
     Elles ne prouvent pas l'existence d'un compte bancaire réel.
   */
@@ -3550,7 +3584,7 @@ app.get('/api/admin/external-transfers/:id/pdf',adminAuth,async (req,res)=>{
 
     res.setHeader(
       'Content-Disposition',
-      'inline; filename="attestation-virement-demonstration-'+
+      'inline; filename="attestation-virement-simulation-'+
       orderNumber+
       '.pdf"'
     );
@@ -3702,7 +3736,7 @@ app.post('/api/admin/external-transfers',adminAuth,(req,res)=>{
       return res.status(400).json({error:'ISSUER_BANK_FIELDS_REQUIRED'});
     }
 
-    // Identifiant fictif, sans valeur bancaire ni capacité de paiement.
+    // Identifiant simulé, sans valeur bancaire ni capacité de paiement.
     const demoCountry=issuerCountry.toUpperCase()
       .replace(/[^A-Z0-9]/g,'').slice(0,8)||'XX';
     const demoBank=senderBankName.normalize('NFD')
@@ -4138,7 +4172,7 @@ app.post('/api/admin/incoming-transfers',adminAuth,(req,res)=>{
   const conditionType=String(req.body.conditionType||'manual').trim();
   const conditionText=String(
     req.body.conditionText||
-    'Validation requise pour cette démonstration.'
+    'Validation requise pour cette simulation.'
   ).trim();
 
   if(
@@ -5300,7 +5334,7 @@ app.get('/verification/:orderNumber',(req,res)=>{
             </div>
 
             <div class="field">
-              <div class="label">${lang==='en'?'Demo RIB — unusable':lang==='ar'?'رقم تجريبي غير صالح للاستخدام':'RIB fictif — démonstration, inutilisable'}</div>
+              <div class="label">${lang==='en'?'Demo RIB — unusable':lang==='ar'?'رقم تجريبي غير صالح للاستخدام':'RIB simulé — simulation, inutilisable'}</div>
               <div class="value">${esc(issuerRib)}</div>
             </div>
 
@@ -5575,6 +5609,172 @@ app.get('/app',(req,res)=>{
 
 app.get('/',(req,res)=>{
   res.sendFile(path.join(__dirname,'index.html'));
+});
+
+
+/* BID_INDEPENDENT_ACCOUNTS_V1 — comptes internes de simulation uniquement */
+const independentMoneyToCents = value => {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0 || n > 999999999999) return null;
+  return Math.round(n * 100);
+};
+const independentAccountSelect = `
+ SELECT * FROM independent_accounts WHERE archived_at IS NULL
+`;
+app.get('/api/admin/independent-accounts', adminAuth, (req,res)=>{
+  try {
+    const q=String(req.query.q||'').trim();
+    const rows=db.prepare(independentAccountSelect + `
+      AND (?='' OR holder LIKE ? OR bank_name LIKE ? OR country LIKE ? OR reference LIKE ?)
+      ORDER BY id DESC
+    `).all(q,`%${q}%`,`%${q}%`,`%${q}%`,`%${q}%`);
+    res.json({ok:true,accounts:rows});
+  } catch(e) { console.error(e); res.status(500).json({error:'ACCOUNT_LIST_FAILED'}); }
+});
+app.post('/api/admin/independent-accounts', adminAuth, (req,res)=>{
+  try {
+    const holder=String(req.body.holder||'').trim().slice(0,160);
+    const country=String(req.body.country||'').trim().slice(0,100);
+    const bank=String(req.body.bank_name||'').trim().slice(0,160);
+    const address=String(req.body.bank_address||'').trim().slice(0,240);
+    const currency=String(req.body.currency||'').trim().toUpperCase();
+    const opened=String(req.body.opened_at||now().slice(0,10)).slice(0,10);
+    const opening=independentMoneyToCents(req.body.opening_balance||0);
+    if(!holder||!country||!bank||!/^[A-Z]{3}$/.test(currency)||opening===null||!/^\d{4}-\d{2}-\d{2}$/.test(opened))
+      return res.status(400).json({error:'INVALID_ACCOUNT_DATA'});
+    const create=db.transaction(()=>{
+      const result=db.prepare(`INSERT INTO independent_accounts
+       (holder,country,bank_name,bank_address,currency,balance_cents,status,opened_at,created_at,updated_at)
+       VALUES (?,?,?,?,?,?, 'active',?,?,?)`)
+       .run(holder,country,bank,address,currency,opening,opened,now(),now());
+      const id=Number(result.lastInsertRowid);
+      const ref='INT-DEMO-'+String(id).padStart(6,'0');
+      db.prepare('UPDATE independent_accounts SET reference=? WHERE id=?').run(ref,id);
+      db.prepare(`INSERT INTO independent_account_movements
+       (account_id,kind,amount_cents,description,balance_after_cents,created_at,created_by)
+       VALUES (?,'opening',?,?,?,?,?)`)
+       .run(id,opening,'Solde initial',opening,now(),req.session.admin?.id||null);
+      return db.prepare('SELECT * FROM independent_accounts WHERE id=?').get(id);
+    });
+    res.status(201).json({ok:true,account:create()});
+  } catch(e) { console.error(e); res.status(500).json({error:'ACCOUNT_CREATE_FAILED'}); }
+});
+app.get('/api/admin/independent-accounts/:id', adminAuth, (req,res)=>{
+  const id=Number(req.params.id);
+  if(!Number.isInteger(id)||id<1) return res.status(400).json({error:'INVALID_ID'});
+  const account=db.prepare(independentAccountSelect+' AND id=?').get(id);
+  if(!account) return res.status(404).json({error:'ACCOUNT_NOT_FOUND'});
+  const movements=db.prepare(`SELECT * FROM independent_account_movements
+    WHERE account_id=? ORDER BY created_at DESC,id DESC`).all(id);
+  res.json({ok:true,account,movements});
+});
+app.patch('/api/admin/independent-accounts/:id', adminAuth, (req,res)=>{
+  const id=Number(req.params.id);
+  const row=db.prepare(independentAccountSelect+' AND id=?').get(id);
+  if(!row) return res.status(404).json({error:'ACCOUNT_NOT_FOUND'});
+  const holder=String(req.body.holder??row.holder).trim().slice(0,160);
+  const country=String(req.body.country??row.country).trim().slice(0,100);
+  const bank=String(req.body.bank_name??row.bank_name).trim().slice(0,160);
+  const address=String(req.body.bank_address??row.bank_address).trim().slice(0,240);
+  const currency=String(req.body.currency??row.currency).trim().toUpperCase();
+  const opened=String(req.body.opened_at??row.opened_at).slice(0,10);
+  if(!holder||!country||!bank||!/^[A-Z]{3}$/.test(currency)||!/^\d{4}-\d{2}-\d{2}$/.test(opened))
+    return res.status(400).json({error:'INVALID_ACCOUNT_DATA'});
+  db.prepare(`UPDATE independent_accounts SET holder=?,country=?,bank_name=?,bank_address=?,
+    currency=?,opened_at=?,updated_at=? WHERE id=?`)
+    .run(holder,country,bank,address,currency,opened,now(),id);
+  res.json({ok:true,account:db.prepare('SELECT * FROM independent_accounts WHERE id=?').get(id)});
+});
+app.post('/api/admin/independent-accounts/:id/movements', adminAuth, (req,res)=>{
+  const id=Number(req.params.id), kind=String(req.body.kind||'');
+  const cents=independentMoneyToCents(req.body.amount);
+  const description=String(req.body.description||'').trim().slice(0,240);
+  if(!Number.isInteger(id)||id<1||!['credit','debit'].includes(kind)||cents===null||cents<=0||!description)
+    return res.status(400).json({error:'INVALID_MOVEMENT'});
+  try {
+    const move=db.transaction(()=>{
+      const account=db.prepare(independentAccountSelect+' AND id=?').get(id);
+      if(!account) throw new Error('ACCOUNT_NOT_FOUND');
+      if(account.status!=='active') throw new Error('ACCOUNT_BLOCKED');
+      const next=account.balance_cents+(kind==='credit'?cents:-cents);
+      if(next<0) throw new Error('INSUFFICIENT_BALANCE');
+      db.prepare('UPDATE independent_accounts SET balance_cents=?,updated_at=? WHERE id=?').run(next,now(),id);
+      const result=db.prepare(`INSERT INTO independent_account_movements
+       (account_id,kind,amount_cents,description,balance_after_cents,created_at,created_by)
+       VALUES (?,?,?,?,?,?,?)`)
+       .run(id,kind,cents,description,next,now(),req.session.admin?.id||null);
+      return {movement:db.prepare('SELECT * FROM independent_account_movements WHERE id=?').get(result.lastInsertRowid),
+        account:db.prepare('SELECT * FROM independent_accounts WHERE id=?').get(id)};
+    });
+    res.json({ok:true,...move()});
+  } catch(e) {
+    const status=['ACCOUNT_NOT_FOUND'].includes(e.message)?404:
+      ['ACCOUNT_BLOCKED','INSUFFICIENT_BALANCE'].includes(e.message)?409:500;
+    res.status(status).json({error:e.message||'MOVEMENT_FAILED'});
+  }
+});
+app.patch('/api/admin/independent-accounts/:id/status', adminAuth, (req,res)=>{
+  const id=Number(req.params.id), status=String(req.body.status||'');
+  if(!['active','blocked'].includes(status)) return res.status(400).json({error:'INVALID_STATUS'});
+  const result=db.prepare(`UPDATE independent_accounts SET status=?,updated_at=?
+    WHERE id=? AND archived_at IS NULL`).run(status,now(),id);
+  if(!result.changes) return res.status(404).json({error:'ACCOUNT_NOT_FOUND'});
+  res.json({ok:true});
+});
+app.delete('/api/admin/independent-accounts/:id', adminAuth, (req,res)=>{
+  const id=Number(req.params.id);
+  const result=db.prepare(`UPDATE independent_accounts SET archived_at=?,updated_at=?
+    WHERE id=? AND archived_at IS NULL`).run(now(),now(),id);
+  if(!result.changes) return res.status(404).json({error:'ACCOUNT_NOT_FOUND'});
+  res.json({ok:true,archived:true});
+});
+app.get('/api/admin/independent-accounts/:id/statement.pdf', adminAuth, (req,res)=>{
+  const id=Number(req.params.id);
+  const account=db.prepare(independentAccountSelect+' AND id=?').get(id);
+  if(!account) return res.status(404).json({error:'ACCOUNT_NOT_FOUND'});
+  const from=String(req.query.from||'0001-01-01').slice(0,10);
+  const to=String(req.query.to||now().slice(0,10)).slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to)||from>to)
+    return res.status(400).json({error:'INVALID_PERIOD'});
+  const before=db.prepare(`SELECT balance_after_cents FROM independent_account_movements
+    WHERE account_id=? AND substr(created_at,1,10)<? ORDER BY created_at DESC,id DESC LIMIT 1`).get(id,from);
+  const movements=db.prepare(`SELECT * FROM independent_account_movements
+    WHERE account_id=? AND substr(created_at,1,10)>=? AND substr(created_at,1,10)<=?
+    ORDER BY created_at,id`).all(id,from,to);
+  const opening=before?before.balance_after_cents:0;
+  const closing=movements.length?movements[movements.length-1].balance_after_cents:opening;
+  const fmt=n=>new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n/100)+' '+account.currency;
+  res.setHeader('Content-Type','application/pdf');
+  res.setHeader('Content-Disposition',`attachment; filename="releve-interne-${account.reference}.pdf"`);
+  const doc=new PDFDocument({margin:48,size:'A4'});
+  doc.pipe(res);
+  doc.fillColor('#123b35').fontSize(18).text('RELEVÉ DE COMPTE INTERNE', {align:'center'});
+  doc.moveDown(.3).fillColor('#a12626').fontSize(10).text('DOCUMENT DE SIMULATION — NON ÉMIS PAR UNE BANQUE — NON VALABLE POUR PAIEMENT', {align:'center'});
+  doc.moveDown().fillColor('#222').fontSize(10);
+  doc.text('Établissement référencé : '+account.bank_name);
+  doc.text('Adresse de référence : '+(account.bank_address||'Non renseignée'));
+  doc.text('Titulaire : '+account.holder);
+  doc.text('Pays : '+account.country);
+  doc.text('Référence interne : '+account.reference);
+  doc.text('Période : '+from+' au '+to);
+  doc.moveDown().text('Solde d’ouverture : '+fmt(opening));
+  doc.moveDown(.5);
+  doc.fontSize(9).text('Date | Type | Description | Montant | Solde après opération');
+  doc.moveTo(48,doc.y+4).lineTo(547,doc.y+4).stroke();
+  doc.moveDown(.6);
+  for(const m of movements){
+    const label=m.kind==='opening'?'Ouverture':m.kind==='credit'?'Crédit':'Débit';
+    const amount=(m.kind==='debit'?'-':'+')+fmt(m.amount_cents);
+    doc.fontSize(8).fillColor('#222').text(
+      `${m.created_at.slice(0,10)} | ${label} | ${m.description} | ${amount} | ${fmt(m.balance_after_cents)}`,
+      {width:499}
+    );
+    if(doc.y>720){doc.addPage();doc.fontSize(8);}
+  }
+  doc.moveDown().fontSize(11).fillColor('#123b35').text('Solde de clôture : '+fmt(closing));
+  doc.moveDown().fontSize(8).fillColor('#a12626')
+    .text('Ce relevé est un enregistrement interne de simulation. Il ne constitue pas un relevé bancaire, ne prouve aucun dépôt et ne permet aucune opération de paiement.');
+  doc.end();
 });
 
 app.get('*',(req,res)=>{

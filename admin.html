@@ -803,7 +803,7 @@ input[type="datetime-local"]:focus{
       </h2>
 
       <p class="muted" style="margin:6px 0 0">
-        Les virements créés ici sont fictifs.
+        Les virements créés ici sont simulés.
         Ils restent en attente et ne créditent le solde du client
         qu'après validation.
       </p>
@@ -980,6 +980,36 @@ input[type="datetime-local"]:focus{
 
   </div>
 
+</section>
+
+
+<!-- BID_INDEPENDENT_ACCOUNTS_UI_V1 -->
+<section class="card" id="independentAccountsModule" style="margin:18px 0;padding:20px">
+ <h2>Comptes internes indépendants</h2>
+ <p style="padding:10px;background:#fff4e5;border:1px solid #e8c58c;border-radius:8px;color:#744b12">
+  Registre interne de simulation : ces comptes et relevés ne sont pas émis par les banques référencées et ne sont pas valables pour paiement.
+ </p>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
+  <label>Titulaire<input id="iaHolder" class="input" maxlength="160"></label>
+  <label>Pays<select id="iaCountry" class="input"></select></label>
+  <label>Banque référencée<select id="iaBank" class="input"></select></label>
+  <label>Devise (code ISO)<input id="iaCurrency" class="input" maxlength="3" placeholder="EUR"></label>
+  <label>Solde initial<input id="iaOpening" class="input" type="number" min="0" step="0.01" value="0"></label>
+  <label>Date d’ouverture<input id="iaOpened" class="input" type="date"></label>
+ </div>
+ <p><button type="button" class="primary" onclick="iaCreate()">Créer le compte interne</button></p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0">
+  <input id="iaSearch" placeholder="Rechercher titulaire, banque, pays ou référence" style="flex:1;min-width:220px;padding:10px" oninput="iaLoad()">
+  <button type="button" onclick="iaLoad()">Actualiser</button>
+ </div>
+ <div id="iaMessage" class="muted" aria-live="polite"></div>
+ <div style="overflow-x:auto">
+  <table style="width:100%;border-collapse:collapse">
+   <thead><tr><th>Référence interne</th><th>Titulaire</th><th>Banque / pays</th><th>Solde</th><th>État</th><th>Actions</th></tr></thead>
+   <tbody id="iaRows"><tr><td colspan="6">Chargement…</td></tr></tbody>
+  </table>
+ </div>
+ <div id="iaDetails" style="margin-top:18px"></div>
 </section>
 
   <!-- GESTION DES CLIENTS -->
@@ -1700,7 +1730,7 @@ function printIncomingTransferOrder(id){
           <dt>Référence</dt><dd>${esc(row.reference || '—')}</dd>
           <dt>Date de validation</dt><dd>${esc(date)}</dd>
         </dl>
-        <p class="notice">Document récapitulatif de démonstration.</p>
+        <p class="notice">Document récapitulatif de simulation.</p>
         <button type="button" onclick="window.print()">Imprimer</button>
       </body>
     </html>`);
@@ -2033,7 +2063,7 @@ function openIncomingCreate(){
         </div>
 
         <p class="small muted">
-          Ceci est un virement fictif de démonstration.
+          Ceci est un virement simulé de simulation.
           Il reste en attente jusqu'à sa validation
           depuis l'administration.
         </p>
@@ -2295,6 +2325,8 @@ async function updateExternalTransferStatus(id,status){
     );
 
     await loadExternalTransfers();
+  iaInitCatalog();
+  await iaLoad();
 
   }catch(error){
 
@@ -2630,7 +2662,7 @@ function openExternalTransferCreate(){
             </div>
 
             <div style="margin-top:10px;padding:9px;background:#eee8fa;border-radius:6px">
-              <strong>RIB fictif de la banque émettrice — démonstration uniquement</strong>
+              <strong>RIB simulé de la banque émettrice — simulation uniquement</strong>
               <div class="small">Il sera généré par le serveur lors de la création.</div>
               <div class="small muted">Identifiant non bancaire, inutilisable pour effectuer un paiement. Le RIB réel du client reste séparé.</div>
             </div>
@@ -3426,6 +3458,100 @@ async function cancelIncoming(id){
   }
 
 }
+
+/* BID_INDEPENDENT_ACCOUNTS_UI_V1 */
+const iaMoney = (c,cur) => new Intl.NumberFormat('fr-FR',{style:'currency',currency:cur||'EUR'}).format((Number(c)||0)/100);
+const iaRequest = async (url, options={}) => {
+ const r=await fetch(url,{credentials:'same-origin',headers:{'Content-Type':'application/json',...(options.headers||{})},...options});
+ const data=await r.json().catch(()=>({}));
+ if(!r.ok) throw new Error(data.error||('HTTP '+r.status));
+ return data;
+};
+function iaInitCatalog(){
+ const country=$('iaCountry'), bank=$('iaBank');
+ if(!country||!bank) return;
+ country.innerHTML=ISSUER_BANK_CATALOG_V1.map(x=>`<option>${esc(x.country)}</option>`).join('');
+ const fill=()=>{
+  const item=ISSUER_BANK_CATALOG_V1.find(x=>x.country===country.value);
+  bank.innerHTML=(item?.banks||[]).map((b,i)=>`<option value="${i}">${esc(b.name)}</option>`).join('');
+ };
+ country.onchange=fill; fill();
+ $('iaOpened').value=new Date().toISOString().slice(0,10);
+}
+async function iaCreate(){
+ try{
+  const item=ISSUER_BANK_CATALOG_V1.find(x=>x.country===$('iaCountry').value);
+  const b=item?.banks?.[Number($('iaBank').value)];
+  if(!b) throw new Error('Choisis une banque.');
+  const data=await iaRequest('/api/admin/independent-accounts',{method:'POST',body:JSON.stringify({
+   holder:$('iaHolder').value,country:item.country,bank_name:b.name,bank_address:b.address,
+   currency:$('iaCurrency').value,opening_balance:$('iaOpening').value,opened_at:$('iaOpened').value
+  })});
+  $('iaMessage').textContent='Compte créé : '+data.account.reference;
+  $('iaHolder').value=''; $('iaOpening').value='0'; await iaLoad();
+ }catch(e){$('iaMessage').textContent='Erreur : '+e.message;}
+}
+async function iaLoad(){
+ try{
+  const q=encodeURIComponent($('iaSearch')?.value||'');
+  const data=await iaRequest('/api/admin/independent-accounts?q='+q);
+  $('iaRows').innerHTML=data.accounts.map(a=>`<tr>
+   <td>${esc(a.reference)}</td><td>${esc(a.holder)}</td>
+   <td>${esc(a.bank_name)}<br><small>${esc(a.country)}</small></td>
+   <td>${iaMoney(a.balance_cents,a.currency)}</td><td>${a.status==='active'?'Actif':'Bloqué'}</td>
+   <td style="white-space:nowrap">
+    <button type="button" onclick="iaDetails(${a.id})">Détails</button>
+    <button type="button" onclick="iaMove(${a.id},'credit')">Crédit</button>
+    <button type="button" onclick="iaMove(${a.id},'debit')">Débit</button>
+    <button type="button" onclick="iaStatus(${a.id},'${a.status==='active'?'blocked':'active'}')">${a.status==='active'?'Bloquer':'Réactiver'}</button>
+    <button type="button" onclick="iaArchive(${a.id})">Archiver</button>
+   </td></tr>`).join('')||'<tr><td colspan="6">Aucun compte.</td></tr>';
+ }catch(e){$('iaMessage').textContent='Erreur de chargement : '+e.message;}
+}
+async function iaDetails(id){
+ try{
+  const d=await iaRequest('/api/admin/independent-accounts/'+id);
+  const a=d.account;
+  const rows=d.movements.map(m=>`<tr><td>${esc(m.created_at)}</td><td>${esc(m.kind)}</td><td>${esc(m.description)}</td><td>${iaMoney(m.amount_cents,a.currency)}</td><td>${iaMoney(m.balance_after_cents,a.currency)}</td></tr>`).join('');
+  $('iaDetails').innerHTML=`<h3>${esc(a.holder)} — ${esc(a.reference)}</h3>
+   <p>${esc(a.bank_name)} · ${esc(a.country)} · ${esc(a.currency)} · Solde : ${iaMoney(a.balance_cents,a.currency)}</p>
+   <p><button type="button" onclick="iaEdit(${a.id})">Modifier les informations</button>
+   <button type="button" onclick="iaStatement(${a.id})">Relevé PDF</button></p>
+   <div style="overflow-x:auto"><table style="width:100%"><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Montant</th><th>Solde après</th></tr></thead><tbody>${rows||'<tr><td colspan="5">Aucun mouvement</td></tr>'}</tbody></table></div>`;
+ }catch(e){$('iaMessage').textContent='Erreur : '+e.message;}
+}
+async function iaMove(id,kind){
+ const amount=prompt(kind==='credit'?'Montant du crédit':'Montant du débit');
+ if(amount===null)return;
+ const description=prompt('Description de l’opération');
+ if(description===null)return;
+ try{await iaRequest(`/api/admin/independent-accounts/${id}/movements`,{method:'POST',body:JSON.stringify({kind,amount,description})});await iaLoad();await iaDetails(id);}
+ catch(e){alert('Opération refusée : '+e.message);}
+}
+async function iaStatus(id,status){
+ try{await iaRequest(`/api/admin/independent-accounts/${id}/status`,{method:'PATCH',body:JSON.stringify({status})});await iaLoad();}
+ catch(e){alert(e.message);}
+}
+async function iaArchive(id){
+ if(!confirm('Archiver ce compte ? Son historique sera conservé.'))return;
+ try{await iaRequest(`/api/admin/independent-accounts/${id}`,{method:'DELETE'});$('iaDetails').innerHTML='';await iaLoad();}
+ catch(e){alert(e.message);}
+}
+async function iaEdit(id){
+ const d=await iaRequest('/api/admin/independent-accounts/'+id),a=d.account;
+ const holder=prompt('Titulaire',a.holder);if(holder===null)return;
+ const country=prompt('Pays',a.country);if(country===null)return;
+ const bank=prompt('Banque référencée',a.bank_name);if(bank===null)return;
+ const currency=prompt('Devise ISO (3 lettres)',a.currency);if(currency===null)return;
+ try{await iaRequest('/api/admin/independent-accounts/'+id,{method:'PATCH',body:JSON.stringify({holder,country,bank_name:bank,currency})});await iaLoad();await iaDetails(id);}
+ catch(e){alert(e.message);}
+}
+function iaStatement(id){
+ const from=prompt('Date de début (AAAA-MM-JJ)',new Date(new Date().getFullYear(),0,1).toISOString().slice(0,10));if(!from)return;
+ const to=prompt('Date de fin (AAAA-MM-JJ)',new Date().toISOString().slice(0,10));if(!to)return;
+ window.open(`/api/admin/independent-accounts/${id}/statement.pdf?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,'_blank');
+}
+
 async function start(){
   const me = await api('/api/admin/me');
 
@@ -3872,7 +3998,7 @@ function closeModal(){
 
    <div>
     <label>Numéro de pièce</label>
-    <input id="cIdNumber" type="text" placeholder="Numéro fictif">
+    <input id="cIdNumber" type="text" placeholder="Numéro simulé">
    </div>
 
    <div>
@@ -4468,8 +4594,8 @@ ${esc(user.bic || 'ISLDMAMC')}
     <h3>Pièce d'identité</h3>
 
     <p class="small muted">
-      Utiliser uniquement des informations fictives
-      pour cette démonstration.
+      Utiliser uniquement des informations simulées
+      pour cette simulation.
     </p>
 
     <div class="formgrid">
