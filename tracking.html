@@ -51,6 +51,13 @@ h2{font-size:19px;margin:28px 0 16px}
 <div class="item"><span class="label" id="reasonLabel">Motif du virement</span><strong id="reason">—</strong></div>
 <div class="item"><span class="label" id="conditionLabel">Conditions du virement</span><strong id="condition">—</strong></div>
 </div>
+<div class="details" id="independentSourceDetails" style="display:none">
+<div class="item"><span class="label" id="sourceHolderLabel">Titulaire du compte source</span><strong id="sourceHolder">—</strong></div>
+<div class="item"><span class="label" id="sourceReferenceLabel">Référence interne</span><strong id="sourceReference">—</strong></div>
+<div class="item"><span class="label" id="sourceBankLabel">Banque source</span><strong id="sourceBank">—</strong></div>
+<div class="item"><span class="label" id="sourceCountryLabel">Pays de la source</span><strong id="sourceCountry">—</strong></div>
+<div class="item"><span class="label" id="sourceAddressLabel">Adresse de la source</span><strong id="sourceAddress">—</strong></div>
+</div>
 </section>
 </main>
 
@@ -69,6 +76,8 @@ missing:'Lien de suivi introuvable.',verify:'Vérifiez le lien reçu.',
 details:'Détails du virement',sender:'Expéditeur',beneficiary:'Bénéficiaire',
 bank:'Banque bénéficiaire',country:'Pays du bénéficiaire',amount:'Montant',
 date:'Date de création',reason:'Motif du virement',condition:'Conditions du virement',
+sourceHolder:'Titulaire du compte source',sourceReference:'Référence interne',
+sourceBank:'Banque source',sourceCountry:'Pays de la source',sourceAddress:'Adresse de la source',
 unknown:'Non renseigné'
 },
 en:{
@@ -80,6 +89,8 @@ missing:'Tracking link not found.',verify:'Please check the link you received.',
 details:'Transfer details',sender:'Sender',beneficiary:'Beneficiary',
 bank:'Beneficiary bank',country:'Beneficiary country',amount:'Amount',
 date:'Creation date',reason:'Transfer reason',condition:'Transfer conditions',
+sourceHolder:'Source account holder',sourceReference:'Internal reference',
+sourceBank:'Source bank',sourceCountry:'Source country',sourceAddress:'Source address',
 unknown:'Not provided'
 },
 ar:{
@@ -91,6 +102,8 @@ missing:'رابط المتابعة غير موجود.',verify:'يرجى التح
 details:'تفاصيل التحويل',sender:'المرسل',beneficiary:'المستفيد',
 bank:'بنك المستفيد',country:'بلد المستفيد',amount:'المبلغ',
 date:'تاريخ الإنشاء',reason:'سبب التحويل',condition:'شروط التحويل',
+sourceHolder:'صاحب الحساب المصدر',sourceReference:'المرجع الداخلي',
+sourceBank:'بنك المصدر',sourceCountry:'بلد المصدر',sourceAddress:'عنوان المصدر',
 unknown:'غير محدد'
 }
 };
@@ -123,12 +136,27 @@ $('amountLabel').textContent=t.amount;
 $('dateLabel').textContent=t.date;
 $('reasonLabel').textContent=t.reason;
 $('conditionLabel').textContent=t.condition;
+$('sourceHolderLabel').textContent=t.sourceHolder;
+$('sourceReferenceLabel').textContent=t.sourceReference;
+$('sourceBankLabel').textContent=t.sourceBank;
+$('sourceCountryLabel').textContent=t.sourceCountry;
+$('sourceAddressLabel').textContent=t.sourceAddress;
 }
 
 function localizeStatus(status,language){
 const lang=normalizeLanguage(language);
 const raw=String(status||'').trim();
 const key=raw.toLowerCase().replace(/[’']/g,'').replace(/\s+/g,' ');
+
+const statusLabels={
+pending_verification:lang==='ar'?'بانتظار التحقق':lang==='en'?'Awaiting verification':'En attente de vérification',
+verified:lang==='ar'?'تم التحقق':lang==='en'?'Verified':'Vérifié',
+processing:lang==='ar'?'قيد المعالجة':lang==='en'?'Processing':'En cours de traitement',
+completed:lang==='ar'?'مكتمل':lang==='en'?'Completed':'Terminé',
+failed:lang==='ar'?'فشل':lang==='en'?'Failed':'Échec',
+cancelled:lang==='ar'?'ملغى':lang==='en'?'Cancelled':'Annulé'
+};
+if(statusLabels[key])return statusLabels[key];
 
 const inProgress=[
 'virement en court','virement en cours','en cours de traitement',
@@ -201,6 +229,15 @@ $('amount').textContent=formatAmount(x.amountCents,x.currency,lang);
 displayValue('date',formatDate(x.createdAt,lang));
 displayValue('reason',x.reason);
 displayValue('condition',x.conditionText);
+const independentSource=x.sourceType==='independent';
+$('independentSourceDetails').style.display=independentSource?'grid':'none';
+if(independentSource){
+displayValue('sourceHolder',x.senderName);
+displayValue('sourceReference',x.sourceReference);
+displayValue('sourceBank',x.sourceBank);
+displayValue('sourceCountry',x.sourceCountry);
+displayValue('sourceAddress',x.sourceAddress);
+}
 
 }catch(e){
 $('ref').textContent='—';

@@ -2153,6 +2153,9 @@ async function loadExternalTransfers(){
         .toFixed(2);
 
       const source =
+        row.source_independent_account_id
+          ? `${row.source_independent_holder || 'Compte indépendant'} — ${row.source_independent_reference || ''}`
+          :
         row.source_user_name ||
         row.source_user_email ||
         ('#' + row.source_user_id);
@@ -2478,7 +2481,7 @@ function externalTransferActions(row){
 
   if(status==='processing'){
     return `
-      ${editButton}${pdfButton}${deleteButton}
+      ${editButton}${pdfButton}
       <button
         class="primary"
         onclick="updateExternalTransferStatus(${id},'completed')"
@@ -2585,6 +2588,14 @@ function openExternalTransferCreate(){
         <div class="formgrid">
 
           <div>
+            <label>Type de compte source</label>
+            <select id="externalSourceType">
+              <option value="client">Compte client</option>
+              <option value="independent">Compte indépendant</option>
+            </select>
+          </div>
+
+          <div id="externalClientSourceSelection">
 
             <label>
               Compte client source
@@ -2598,12 +2609,19 @@ function openExternalTransferCreate(){
 
           </div>
 
+          <div id="externalIndependentSourceSelection" style="display:none">
+            <label>Compte indépendant source</label>
+            <select id="externalSourceIndependentAccountId">
+              <option value="">Sélectionner un compte indépendant</option>
+            </select>
+          </div>
+
           <div style="grid-column:1/-1;border:1px solid #d9e4df;border-radius:8px;padding:10px;background:#f5f8f6">
             <strong>Banque émettrice — informations du compte source</strong>
             <div id="externalSourceAccountInfo" class="small muted">Sélectionnez un compte source pour afficher ses coordonnées bancaires.</div>
           </div>
 
-          <div style="grid-column:1/-1;border:1px solid #b9a7df;border-radius:8px;padding:12px;background:#f8f5ff">
+          <div id="externalIssuerCustomization" style="grid-column:1/-1;border:1px solid #b9a7df;border-radius:8px;padding:12px;background:#f8f5ff">
             <h3 style="margin:0 0 10px">Personnalisation de la banque émettrice</h3>
 
             <label>Profil enregistré</label>
@@ -2924,8 +2942,11 @@ function openExternalTransferCreate(){
   );
 
   loadExternalTransferUsers();
+  loadExternalIndependentAccounts();
   loadExternalTransferProfiles();
   initIssuerBankCatalog();
+  $('externalSourceType').onchange=updateExternalSourceType;
+  updateExternalSourceType();
 
 }
 
@@ -2946,6 +2967,27 @@ function closeExternalTransferCreate(){
 // -----------------------------------------------------
 
 let externalTransferUsersCache = [];
+let externalIndependentAccountsCache = [];
+
+function updateExternalSourceType(){
+  const isIndependent=$('externalSourceType')?.value==='independent';
+  const clientSelection=$('externalClientSourceSelection');
+  const independentSelection=$('externalIndependentSourceSelection');
+  const issuerCustomization=$('externalIssuerCustomization');
+  if(clientSelection)clientSelection.style.display=isIndependent?'none':'';
+  if(independentSelection)independentSelection.style.display=isIndependent?'':'none';
+  if(issuerCustomization)issuerCustomization.style.display=isIndependent?'none':'';
+  if(!isIndependent){
+    const currencySelect=$('externalCurrency');
+    const selectedOption=currencySelect?.selectedOptions[0];
+    if(selectedOption?.dataset.independentCurrency==='true')currencySelect.value='USD';
+    currencySelect?.querySelectorAll('option[data-independent-currency="true"]').forEach(option=>option.remove());
+  }
+  const info=$('externalSourceAccountInfo');
+  if(info)info.textContent=isIndependent
+    ? 'Sélectionnez un compte indépendant pour afficher ses coordonnées enregistrées.'
+    : 'Sélectionnez un compte source pour afficher ses coordonnées bancaires.';
+}
 
 async function loadExternalTransferUsers(){
 
@@ -2980,7 +3022,7 @@ async function loadExternalTransferUsers(){
   select.onchange = () => {
     const user = externalTransferUsersCache.find(item => String(item.id) === String(select.value));
     const info = $('externalSourceAccountInfo');
-    if (!info) return;
+    if (!info || $('externalSourceType')?.value!=='client') return;
     if (!user) {
       info.textContent = 'Sélectionnez un compte source pour afficher ses coordonnées bancaires.';
       return;
@@ -3011,6 +3053,55 @@ async function loadExternalTransferUsers(){
     ].join(' · ');
   };
 
+}
+
+async function loadExternalIndependentAccounts(){
+  const select=$('externalSourceIndependentAccountId');
+  if(!select)return;
+  try{
+    const data=await iaRequest('/api/admin/independent-accounts');
+    externalIndependentAccountsCache=(data.accounts||[]).filter(account=>account.status==='active');
+    select.innerHTML='<option value="">Sélectionner un compte indépendant</option>';
+    externalIndependentAccountsCache.forEach(account=>{
+      const option=document.createElement('option');
+      option.value=account.id;
+      option.textContent=`${account.reference} — ${account.holder} (${account.currency})`;
+      select.appendChild(option);
+    });
+    select.onchange=()=>{
+      if($('externalSourceType')?.value!=='independent')return;
+      const account=externalIndependentAccountsCache.find(item=>String(item.id)===String(select.value));
+      const info=$('externalSourceAccountInfo');
+      if(!info)return;
+      if(!account){
+        info.textContent='Sélectionnez un compte indépendant pour afficher ses coordonnées enregistrées.';
+        return;
+      }
+      const currencySelect=$('externalCurrency');
+      let currencyOption=Array.from(currencySelect.options).find(option=>option.value===account.currency);
+      if(!currencyOption){
+        currencyOption=document.createElement('option');
+        currencyOption.value=account.currency;
+        currencyOption.textContent=account.currency;
+        currencyOption.dataset.independentCurrency='true';
+        currencySelect.appendChild(currencyOption);
+      }
+      currencySelect.value=account.currency;
+      info.textContent=[
+        'Titulaire : '+(account.holder||'—'),
+        'Référence : '+(account.reference||'—'),
+        'Pays : '+(account.country||'—'),
+        'Banque : '+(account.bank_name||'—'),
+        'Adresse : '+(account.bank_address||'—'),
+        'Devise : '+(account.currency||'—'),
+        'Solde : '+iaMoney(account.balance_cents,account.currency)
+      ].join(' · ');
+    };
+  }catch(error){
+    console.error('Chargement des comptes indépendants impossible',error);
+    const info=$('externalSourceAccountInfo');
+    if(info)info.textContent='Impossible de charger les comptes indépendants : '+error.message;
+  }
 }
 
 
@@ -3082,8 +3173,11 @@ async function createExternalTransfer(){
 
   try{
 
+    const sourceType=$('externalSourceType').value;
     const sourceUserId =
       $('externalSourceUserId').value;
+    const sourceIndependentAccountId =
+      $('externalSourceIndependentAccountId').value;
 
     const beneficiaryName =
       $('externalBeneficiaryName').value.trim();
@@ -3130,14 +3224,19 @@ async function createExternalTransfer(){
     const bankAddress =
       $('externalBankAddress').value.trim();
 
-    if(!sourceUserId){
+    if(sourceType==='client'&&!sourceUserId){
       alert('Sélectionnez le compte client source.');
       return;
     }
 
-    if(!$('externalIssuerCountry').value.trim() ||
+    if(sourceType==='independent'&&!sourceIndependentAccountId){
+      alert('Sélectionnez le compte indépendant source.');
+      return;
+    }
+
+    if(sourceType==='client'&&(!$('externalIssuerCountry').value.trim() ||
        !$('externalIssuerBankName').value.trim() ||
-       !$('externalIssuerBankAddress').value.trim()){
+       !$('externalIssuerBankAddress').value.trim())){
       alert('Complétez le pays, le nom et l’adresse de la banque émettrice.');
       return;
     }
@@ -3200,13 +3299,15 @@ async function createExternalTransfer(){
         },
         body:JSON.stringify({
 
-          sourceUserId,
-
-          issuerCountry:$('externalIssuerCountry').value.trim(),
-          issuerBankName:$('externalIssuerBankName').value.trim(),
-          issuerBankAddress:$('externalIssuerBankAddress').value.trim(),
-          issuerBankBic:$('externalIssuerBankBic').value.trim(),
-          senderDisplayName:$('externalSenderDisplayName').value.trim(),
+          sourceType,
+          ...(sourceType==='client'?{
+            sourceUserId,
+            issuerCountry:$('externalIssuerCountry').value.trim(),
+            issuerBankName:$('externalIssuerBankName').value.trim(),
+            issuerBankAddress:$('externalIssuerBankAddress').value.trim(),
+            issuerBankBic:$('externalIssuerBankBic').value.trim(),
+            senderDisplayName:$('externalSenderDisplayName').value.trim()
+          }:{sourceIndependentAccountId}),
 
           beneficiaryName,
           beneficiaryCountry,
