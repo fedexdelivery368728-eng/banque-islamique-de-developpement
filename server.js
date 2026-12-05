@@ -345,6 +345,11 @@ ensureIndependentAccountColumn('bank_transit_number',"TEXT NOT NULL DEFAULT ''")
 ensureIndependentAccountColumn('bank_institution_number',"TEXT NOT NULL DEFAULT ''");
 ensureIndependentAccountColumn('bank_account_number',"TEXT NOT NULL DEFAULT ''");
 ensureIndependentAccountColumn('bank_account_bic',"TEXT NOT NULL DEFAULT ''");
+ensureIndependentAccountColumn('bank_account_iban',"TEXT NOT NULL DEFAULT ''");
+ensureIndependentAccountColumn('bank_account_rib',"TEXT NOT NULL DEFAULT ''");
+ensureIndependentAccountColumn('bank_bank_code',"TEXT NOT NULL DEFAULT ''");
+ensureIndependentAccountColumn('bank_branch_code',"TEXT NOT NULL DEFAULT ''");
+ensureIndependentAccountColumn('bank_rib_key',"TEXT NOT NULL DEFAULT ''");
 
 const demoBankCountryCodes={
  'Maroc':'MA','Cameroun':'CM','France':'FR','Émirats arabes unis':'AE',
@@ -364,12 +369,12 @@ function independentDemoCoordinates(country,bank,reference){
  };
 }
 function independentAccountWithDemoCoordinates(account){
- const generated=independentDemoCoordinates(account.country,account.bank_name,account.reference||`INT-DEMO-${account.id}`);
+ if(!account)return account;
  return {
   ...account,
-  demo_swift:account.demo_swift||generated.demo_swift,
-  demo_iban:account.demo_iban||generated.demo_iban,
-  demo_rib:account.demo_rib||generated.demo_rib
+  demo_swift:account.demo_swift||'',
+  demo_iban:account.demo_iban||'',
+  demo_rib:account.demo_rib||''
  };
 }
 
@@ -447,6 +452,104 @@ function validatePublishedBankAccountDetails(country,bank,details={}){
     account_number:accountNumber,
     local_bic:format.localBic
   }};
+}
+
+const INDEPENDENT_BANK_COUNTRY_RULES={
+  'Maroc':{banks:['Attijariwafa bank','BANK OF AFRICA'],bicCountry:'MA',fields:[
+    {key:'bic',label:'BIC / SWIFT',type:'bic',required:true},
+    {key:'rib',label:'RIB marocain (24 chiffres)',pattern:'^\\d{24}$',required:true}
+  ],source:'https://www.bkam.ma/content/download/344793/2923805/DERI-BULLETIN%20TRIMESTRIEL%202006-Q3.pdf',note:'Le Maroc n’apparaît pas dans le registre IBAN ISO 13616 de SWIFT; le RIB est demandé. Le BIC exact reste à confirmer auprès de la banque.'},
+  'Cameroun':{banks:['Afriland First Bank','BICEC'],bicCountry:'CM',fields:[
+    {key:'bic',label:'BIC / SWIFT',type:'bic',required:true},
+    {key:'rib',label:'RIB camerounais (23 chiffres)',pattern:'^\\d{23}$',required:true}
+  ],source:'https://www.cnps.cm/images/communiques/COMMUNIQUE_N_22_SUR_LES_PAIEMENTS.pdf',note:'Le registre IBAN ISO 13616 de SWIFT ne répertorie pas le Cameroun. Le format RIB documenté comprend code banque, guichet, compte et clé. Le BIC exact doit être repris des instructions de la banque; il n’est pas comparé à un référentiel bancaire.'},
+  'France':{banks:['BNP Paribas','Société Générale'],bicCountry:'FR',fields:[
+    {key:'bic',label:'BIC / SWIFT',type:'bic',required:true},
+    {key:'iban',label:'IBAN français (27 caractères)',pattern:'^FR\\d{2}\\d{10}[A-Z0-9]{11}\\d{2}$',type:'iban',required:true},
+    {key:'rib',label:'RIB national (23 caractères)',pattern:'^\\d{5}\\d{5}[A-Z0-9]{11}\\d{2}$',required:false}
+  ],source:'https://www.swift.com/swift-resource/9606/download',note:'Le RIB est facultatif si le titulaire fournit déjà son IBAN.'},
+  'Émirats arabes unis':{banks:['Emirates NBD','First Abu Dhabi Bank'],bicCountry:'AE',fields:[
+    {key:'bic',label:'BIC / SWIFT',type:'bic',required:true},
+    {key:'iban',label:'IBAN des Émirats (23 caractères)',pattern:'^AE\\d{21}$',type:'iban',required:true}
+  ],source:'https://www.swift.com/swift-resource/9606/download',note:'Le BBAN et l’identifiant de banque sont déjà inclus dans l’IBAN; aucun compte distinct n’est concaténé.'},
+  'Canada':{banks:['Royal Bank of Canada (RBC)','Bank of Montreal (BMO)'],bicCountry:'CA',fields:[
+    {key:'bic',label:'BIC / SWIFT',type:'bic',required:true},
+    {key:'transit_number',label:'Transit / succursale (5 chiffres)',pattern:'^\\d{5}$',required:true},
+    {key:'institution_number',label:'Numéro d’institution (3 chiffres)',pattern:'^\\d{3}$',required:true},
+    {key:'account_number',label:'Numéro de compte / virement',required:true}
+  ],source:'https://www.rbcroyalbank.com/banking-services/wire-transfer.html',note:'RBC documente 7 chiffres de compte; BMO documente un numéro de compte de virement de 11 chiffres (4+7).',bankOverrides:{
+    'Royal Bank of Canada (RBC)':{accountPattern:'^\\d{7}$',institutionNumber:'003',bic:'ROYCCAT2',extraSource:'https://www.rbcroyalbank.com/banking-services/wire-transfer.html'},
+    'Bank of Montreal (BMO)':{accountPattern:'^\\d{11}$',institutionNumber:'001',bic:'BOFMCAM2',extraSource:'https://www.bmo.com/accueil/popups/particuliers/foire-aux-questions-et-conseils'}
+  }},
+  'États-Unis':{banks:['JPMorgan Chase','Bank of America'],bicCountry:'US',fields:[
+    {key:'bic',label:'BIC / SWIFT (international)',type:'bic',required:true},
+    {key:'transit_number',label:'ABA routing number (9 chiffres)',pattern:'^\\d{9}$',required:true},
+    {key:'account_number',label:'Numéro de compte (longueur selon la banque)',required:true}
+  ],source:'https://www.aba.com/news-research/analysis-guides/routing-number-policy-procedures',note:'L’ABA publie la longueur à 9 chiffres du routing number; la longueur du compte dépend de la banque et n’est pas déduite ici.'},
+  'Israël':{banks:['Bank Leumi','Bank Hapoalim'],bicCountry:'IL',fields:[
+    {key:'bic',label:'BIC / SWIFT',type:'bic',required:true},
+    {key:'iban',label:'IBAN israélien (23 chiffres après IL)',pattern:'^IL\\d{21}$',type:'iban',required:true}
+  ],source:'https://www.swift.com/swift-resource/9606/download',note:'Le BBAN israélien comprend déjà les identifiants banque, agence et compte; le système demande l’IBAN sans reconstruire ces éléments.'},
+  'Royaume-Uni':{banks:['HSBC UK','Barclays'],bicCountry:'GB',fields:[
+    {key:'bic',label:'BIC / SWIFT',type:'bic',required:true},
+    {key:'iban',label:'IBAN britannique (22 caractères)',pattern:'^GB\\d{2}[A-Z]{4}\\d{14}$',type:'iban',required:true},
+    {key:'transit_number',label:'Sort code (6 chiffres)',pattern:'^\\d{6}$',required:true},
+    {key:'account_number',label:'Numéro de compte (8 chiffres)',pattern:'^\\d{8}$',required:true}
+  ],source:'https://www.swift.com/swift-resource/9606/download',note:'Le sort code et le compte sont des champs domestiques distincts; l’IBAN reste saisi séparément.'},
+  'Îles Caïmans':{banks:['Cayman National Bank','Butterfield Bank (Cayman)'],bicCountry:'KY',fields:[
+    {key:'bic',label:'BIC / SWIFT',type:'bic',required:true},
+    {key:'account_number',label:'Numéro de compte fourni par la banque',required:true}
+  ],source:'https://www.caymannational.com/images/documents/Wire-Transfers-to-CNB-Guide-27Nov24.pdf',note:'Pas de RIB/IBAN ni de transit établi ici. Cayman National documente 8 chiffres; Butterfield jusqu’à 13 chiffres dans le format ACH cité. Ne pas compléter les zéros.',bankOverrides:{
+    'Cayman National Bank':{accountPattern:'^\\d{8}$',bic:'CNATKYKY',extraSource:'https://www.caymannational.com/images/documents/Wire-Transfers-to-CNB-Guide-27Nov24.pdf'},
+    'Butterfield Bank (Cayman)':{accountPattern:'^\\d{1,13}$',bic:'BNTBKYKYXXX',extraSource:'https://www.butterfieldgroup.com/sites/butterfield-corp/files/2025-11/CAYMAN%20Standard%20Settlement%20Instructions%20September%202025.pdf'}
+  }},
+  'Arabie saoudite':{banks:['Saudi National Bank','Al Rajhi Bank'],bicCountry:'SA',fields:[
+    {key:'bic',label:'BIC / SWIFT',type:'bic',required:true},
+    {key:'iban',label:'IBAN saoudien (24 caractères)',pattern:'^SA\\d{22}$',type:'iban',required:true}
+  ],source:'https://www.swift.com/swift-resource/9606/download',note:'L’identifiant banque est intégré à l’IBAN; le numéro de compte n’est pas redemandé séparément.'},
+  'Qatar':{banks:['Qatar National Bank (QNB)','Commercial Bank of Qatar'],bicCountry:'QA',fields:[
+    {key:'bic',label:'BIC / SWIFT',type:'bic',required:true},
+    {key:'iban',label:'IBAN qatari (29 caractères)',pattern:'^QA\\d{2}[A-Z]{4}[A-Z0-9]{21}$',type:'iban',required:true}
+  ],source:'https://www.swift.com/swift-resource/9606/download',note:'Le code banque de 4 lettres est inclus dans l’IBAN qatari.'}
+};
+function independentBankCoordinateFormat(country,bank){
+  const rule=INDEPENDENT_BANK_COUNTRY_RULES[String(country||'').trim()];
+  if(!rule||!rule.banks.includes(String(bank||'').trim()))return null;
+  const override=rule.bankOverrides?.[bank]||{};
+  const fields=rule.fields.map(field=>{
+    const result={...field};
+    if(result.key==='bic'){
+      result.pattern='^[A-Z]{4}'+rule.bicCountry+'[A-Z0-9]{2}(?:[A-Z0-9]{3})?$';
+      if(override.bic)result.expectedValue=override.bic;
+    }
+    if(result.key==='institution_number'&&override.institutionNumber){
+      result.pattern='^'+override.institutionNumber+'$';
+      result.expectedValue=override.institutionNumber;
+    }
+    if(result.key==='account_number'&&override.accountPattern)result.pattern=override.accountPattern;
+    return result;
+  });
+  return {...rule,fields,bank,override};
+}
+function validateIndependentBankCoordinates(country,bank,details={}){
+  const format=independentBankCoordinateFormat(country,bank);
+  if(!format)return {ok:false,error:'BANK_COORDINATE_RULE_NOT_FOUND'};
+  const values={};
+  for(const field of format.fields){
+    const raw=String(details[field.key]??'').trim();
+    const compact=field.type==='iban'||field.type==='bic'||field.key==='rib'||field.key==='transit_number'||field.key==='institution_number'||field.key==='bank_code'||field.key==='branch_code'||field.key==='rib_key'
+      ?raw.replace(/\s+/g,'').toUpperCase():raw;
+    if(field.required&&!compact)return {ok:false,error:'BANK_FIELD_REQUIRED',field:field.key};
+    if(!compact){values[field.key]='';continue;}
+    if(field.pattern&&!new RegExp(field.pattern).test(compact))return {ok:false,error:'BANK_FIELD_FORMAT_INVALID',field:field.key};
+    if(field.expectedValue&&compact!==field.expectedValue)return {ok:false,error:'BANK_FIELD_BANK_MISMATCH',field:field.key};
+    if(field.type==='iban'){
+      const ibanCheck=validateExternalBankDetails({accountNo:'',iban:compact,bic:details.bic});
+      if(!ibanCheck.ok)return {ok:false,error:ibanCheck.error,field:field.key};
+    }
+    values[field.key]=compact;
+  }
+  return {ok:true,format,values};
 }
 
 async function sendInfobipSms({to, text}){
@@ -3817,7 +3920,15 @@ app.post('/api/admin/external-transfers',adminAuth,(req,res)=>{
       if(String(independentSource.currency).toUpperCase()!==currency){
         return res.status(400).json({error:'SOURCE_CURRENCY_MISMATCH'});
       }
-      independentSource=independentAccountWithDemoCoordinates(independentSource);
+      const externalInternalRefs=independentDemoCoordinates(
+        independentSource.country,independentSource.bank_name,independentSource.reference
+      );
+      independentSource={
+        ...independentSource,
+        demo_swift:independentSource.demo_swift||externalInternalRefs.demo_swift,
+        demo_iban:independentSource.demo_iban||externalInternalRefs.demo_iban,
+        demo_rib:independentSource.demo_rib||externalInternalRefs.demo_rib
+      };
     }
 
     if(!beneficiaryName){
@@ -5938,30 +6049,39 @@ app.post('/api/admin/independent-accounts', adminAuth, (req,res)=>{
     const currency=String(req.body.currency||'').trim().toUpperCase();
     const opened=String(req.body.opened_at||now().slice(0,10)).slice(0,10);
     const opening=independentMoneyToCents(req.body.opening_balance||0);
-    const bankDetailsCheck=validatePublishedBankAccountDetails(country,bank,{
-      transit_number:req.body.bank_transit_number,
-      institution_number:req.body.bank_institution_number,
-      account_number:req.body.bank_account_number,
-      local_bic:req.body.bank_account_bic
-    });
-    if(!bankDetailsCheck.ok)return res.status(400).json({error:bankDetailsCheck.error});
-    const bankDetails=bankDetailsCheck.details;
+    const submittedBankDetails=req.body.bank_details&&typeof req.body.bank_details==='object'
+      ?req.body.bank_details:{
+        bic:req.body.bank_account_bic,
+        transit_number:req.body.bank_transit_number,
+        institution_number:req.body.bank_institution_number,
+        account_number:req.body.bank_account_number,
+        iban:req.body.bank_account_iban,
+        rib:req.body.bank_account_rib,
+        bank_code:req.body.bank_bank_code,
+        branch_code:req.body.bank_branch_code,
+        rib_key:req.body.bank_rib_key
+      };
+    const bankDetailsCheck=validateIndependentBankCoordinates(country,bank,submittedBankDetails);
+    if(!bankDetailsCheck.ok)return res.status(400).json({error:bankDetailsCheck.error,field:bankDetailsCheck.field});
+    const bankDetails=bankDetailsCheck.values;
     if(!holder||!country||!bank||!/^[A-Z]{3}$/.test(currency)||opening===null||!/^\d{4}-\d{2}-\d{2}$/.test(opened))
       return res.status(400).json({error:'INVALID_ACCOUNT_DATA'});
     const create=db.transaction(()=>{
       const result=db.prepare(`INSERT INTO independent_accounts
        (holder,holder_email,holder_phone,holder_address,country,bank_name,bank_address,
         currency,balance_cents,status,opened_at,bank_transit_number,bank_institution_number,
-        bank_account_number,bank_account_bic,created_at,updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?, 'active',?,?,?,?,?,?,?)`)
+        bank_account_number,bank_account_bic,bank_account_iban,bank_account_rib,bank_bank_code,
+        bank_branch_code,bank_rib_key,created_at,updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?, 'active',?,?,?,?,?,?,?,?,?,?,?,?)`)
        .run(holder,holderEmail,holderPhone,holderAddress,country,bank,address,currency,opening,opened,
-         bankDetails.transit_number,bankDetails.institution_number,bankDetails.account_number,bankDetails.local_bic,now(),now());
+         bankDetails.transit_number||'',bankDetails.institution_number||'',bankDetails.account_number||'',
+         bankDetails.bic||'',bankDetails.iban||'',bankDetails.rib||'',bankDetails.bank_code||'',
+         bankDetails.branch_code||'',bankDetails.rib_key||'',now(),now());
       const id=Number(result.lastInsertRowid);
       const ref='INT-DEMO-'+String(id).padStart(6,'0');
-      const demo=independentDemoCoordinates(country,bank,ref);
       db.prepare(`UPDATE independent_accounts
-        SET reference=?,demo_swift=?,demo_iban=?,demo_rib=? WHERE id=?`)
-        .run(ref,demo.demo_swift,demo.demo_iban,demo.demo_rib,id);
+        SET reference=? WHERE id=?`)
+        .run(ref,id);
       db.prepare(`INSERT INTO independent_account_movements
        (account_id,kind,amount_cents,description,balance_after_cents,created_at,created_by)
        VALUES (?,'opening',?,?,?,?,?)`)
@@ -6000,18 +6120,26 @@ app.patch('/api/admin/independent-accounts/:id', adminAuth, (req,res)=>{
       const address=String(req.body.bank_address??row.bank_address).trim().slice(0,240);
       const currency=String(req.body.currency??row.currency).trim().toUpperCase();
       const opened=String(req.body.opened_at??row.opened_at).slice(0,10);
-      const bankDetailsCheck=validatePublishedBankAccountDetails(country,bank,{
-        transit_number:req.body.bank_transit_number??row.bank_transit_number,
-        institution_number:req.body.bank_institution_number??row.bank_institution_number,
-        account_number:req.body.bank_account_number??row.bank_account_number,
-        local_bic:req.body.bank_account_bic??row.bank_account_bic
-      });
+      const submittedBankDetails=req.body.bank_details&&typeof req.body.bank_details==='object'
+        ?req.body.bank_details:{
+          bic:req.body.bank_account_bic??row.bank_account_bic,
+          transit_number:req.body.bank_transit_number??row.bank_transit_number,
+          institution_number:req.body.bank_institution_number??row.bank_institution_number,
+          account_number:req.body.bank_account_number??row.bank_account_number,
+          iban:req.body.bank_account_iban??row.bank_account_iban,
+          rib:req.body.bank_account_rib??row.bank_account_rib,
+          bank_code:req.body.bank_bank_code??row.bank_bank_code,
+          branch_code:req.body.bank_branch_code??row.bank_branch_code,
+          rib_key:req.body.bank_rib_key??row.bank_rib_key
+        };
+      const bankDetailsCheck=validateIndependentBankCoordinates(country,bank,submittedBankDetails);
       if(!bankDetailsCheck.ok){
         const error=new Error(bankDetailsCheck.error);
         error.code=bankDetailsCheck.error;
+        error.field=bankDetailsCheck.field;
         throw error;
       }
-      const bankDetails=bankDetailsCheck.details;
+      const bankDetails=bankDetailsCheck.values;
       if(!holder||!country||!bank||!/^[A-Z]{3}$/.test(currency)||!/^\d{4}-\d{2}-\d{2}$/.test(opened)){
         const error=new Error('INVALID_ACCOUNT_DATA');
         error.code='INVALID_ACCOUNT_DATA';
@@ -6029,20 +6157,25 @@ app.patch('/api/admin/independent-accounts/:id', adminAuth, (req,res)=>{
           throw error;
         }
       }
-      const demo=independentDemoCoordinates(country,bank,row.reference||`INT-DEMO-${id}`);
       db.prepare(`UPDATE independent_accounts SET holder=?,holder_email=?,holder_phone=?,holder_address=?,
         country=?,bank_name=?,bank_address=?,currency=?,demo_swift=?,demo_iban=?,demo_rib=?,opened_at=?,
-        bank_transit_number=?,bank_institution_number=?,bank_account_number=?,bank_account_bic=?,updated_at=? WHERE id=?`)
+        bank_transit_number=?,bank_institution_number=?,bank_account_number=?,bank_account_bic=?,
+        bank_account_iban=?,bank_account_rib=?,bank_bank_code=?,bank_branch_code=?,bank_rib_key=?,updated_at=? WHERE id=?`)
         .run(holder,holderEmail,holderPhone,holderAddress,country,bank,address,currency,
-          demo.demo_swift,demo.demo_iban,demo.demo_rib,opened,bankDetails.transit_number,
-          bankDetails.institution_number,bankDetails.account_number,bankDetails.local_bic,now(),id);
+          row.demo_swift||'',row.demo_iban||'',row.demo_rib||'',opened,
+          bankDetails.transit_number||row.bank_transit_number||'',
+          bankDetails.institution_number||row.bank_institution_number||'',
+          bankDetails.account_number||row.bank_account_number||'',bankDetails.bic||row.bank_account_bic||'',
+          bankDetails.iban||row.bank_account_iban||'',bankDetails.rib||row.bank_account_rib||'',
+          bankDetails.bank_code||row.bank_bank_code||'',bankDetails.branch_code||row.bank_branch_code||'',
+          bankDetails.rib_key||row.bank_rib_key||'',now(),id);
       return independentAccountWithDemoCoordinates(db.prepare('SELECT * FROM independent_accounts WHERE id=?').get(id));
     });
     return res.json({ok:true,account:updateAccount.immediate()});
   }catch(error){
     if(error.code==='ACCOUNT_NOT_FOUND') return res.status(404).json({error:error.code});
     if(error.code==='INVALID_ACCOUNT_DATA') return res.status(400).json({error:error.code});
-    if(['BANK_ACCOUNT_NUMBER_FORMAT_INVALID','BANK_TRANSIT_NUMBER_FORMAT_INVALID','BANK_INSTITUTION_NUMBER_INVALID','BANK_TRANSIT_NOT_USED','LOCAL_BANK_BIC_MISMATCH'].includes(error.code)) return res.status(400).json({error:error.code});
+    if(['BANK_COORDINATE_RULE_NOT_FOUND','BANK_FIELD_REQUIRED','BANK_FIELD_FORMAT_INVALID','BANK_FIELD_BANK_MISMATCH','INVALID_IBAN_FORMAT','INVALID_IBAN_CHECKSUM','INVALID_BIC_FORMAT'].includes(error.code)) return res.status(400).json({error:error.code,field:error.field});
     if(error.code==='ACCOUNT_CURRENCY_LOCKED_BY_TRANSFER') return res.status(409).json({error:error.code});
     console.error('INDEPENDENT_ACCOUNT_UPDATE_FAILED',error);
     return res.status(500).json({error:'INDEPENDENT_ACCOUNT_UPDATE_FAILED'});

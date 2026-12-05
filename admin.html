@@ -997,17 +997,12 @@ input[type="datetime-local"]:focus{
   <label>Pays<select id="iaCountry" class="input"></select></label>
   <label>Banque référencée<select id="iaBank" class="input"></select></label>
   <label style="grid-column:1/-1">Adresse bancaire référencée<input id="iaBankAddress" class="input" maxlength="240"></label>
-  <div id="iaBankFormatFields" style="grid-column:1/-1"></div>
+  <div id="iaBankCoordinatesFields" style="grid-column:1/-1"></div>
   <label>Devise (code ISO)<input id="iaCurrency" class="input" maxlength="3" placeholder="EUR"></label>
   <label>Solde initial<input id="iaOpening" class="input" type="number" min="0" step="0.01" value="0"></label>
   <label>Date d’ouverture<input id="iaOpened" class="input" type="date"></label>
  </div>
- <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:10px">
-  <label>SWIFT de test — non utilisable pour un paiement<input id="iaDemoSwift" class="input" readonly></label>
-  <label>IBAN de test — non utilisable pour un paiement<input id="iaDemoIban" class="input" readonly></label>
-  <label>RIB de test — non utilisable pour un paiement<input id="iaDemoRib" class="input" readonly></label>
- </div>
- <p class="small muted">Les coordonnées générées sont des données de test. Elles ne correspondent à aucun compte bancaire et ne peuvent pas être utilisées pour un paiement.</p>
+ <p class="small muted">Les coordonnées bancaires doivent être copiées depuis un document fourni par la banque. Aucune coordonnée bancaire n’est préremplie ou générée. Les références internes BID restent distinctes.</p>
  <p><button type="button" class="primary" onclick="iaCreate()">Créer le compte interne</button></p>
  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0">
   <input id="iaSearch" placeholder="Rechercher titulaire, banque, pays ou référence" style="flex:1;min-width:220px;padding:10px" oninput="iaLoad()">
@@ -3639,6 +3634,135 @@ function catalogBankFormatFor(country,bankName){
  const bank=countryItem?.banks?.find(item=>item.name.toLowerCase()===normalizedBank);
  return bank?.accountFormat||null;
 }
+const INDEPENDENT_BANK_FIELD_RULES_V1={
+ 'Maroc':{banks:['Attijariwafa bank','BANK OF AFRICA'],bicCountry:'MA',fields:[
+  {key:'bic',label:'BIC / SWIFT',kind:'bic',required:true,maxLength:11},
+  {key:'rib',label:'RIB marocain (24 chiffres)',pattern:'^\\d{24}$',required:true,maxLength:24}
+ ],source:'https://www.bkam.ma/content/download/344793/2923805/DERI-BULLETIN%20TRIMESTRIEL%202006-Q3.pdf',note:'Le registre IBAN ISO 13616 de SWIFT ne répertorie pas le Maroc. Saisissez le RIB fourni par la banque. Le BIC exact doit aussi être confirmé auprès de la banque.'},
+ 'Cameroun':{banks:['Afriland First Bank','BICEC'],bicCountry:'CM',fields:[
+  {key:'bic',label:'BIC / SWIFT',kind:'bic',required:true,maxLength:11},
+  {key:'rib',label:'RIB camerounais (23 chiffres)',pattern:'^\\d{23}$',required:true,maxLength:23}
+ ],source:'https://www.cnps.cm/images/communiques/COMMUNIQUE_N_22_SUR_LES_PAIEMENTS.pdf',note:'Le format RIB documenté comprend code banque, guichet, compte et clé. Le BIC doit être repris des instructions de la banque; son appartenance n’est pas vérifiée automatiquement.'},
+ 'France':{banks:['BNP Paribas','Société Générale'],bicCountry:'FR',fields:[
+  {key:'bic',label:'BIC / SWIFT',kind:'bic',required:true,maxLength:11},
+  {key:'iban',label:'IBAN français (27 caractères)',pattern:'^FR\\d{2}\\d{10}[A-Z0-9]{11}\\d{2}$',kind:'iban',required:true,maxLength:27},
+  {key:'rib',label:'RIB national (23 caractères, facultatif si l’IBAN est fourni)',pattern:'^\\d{5}\\d{5}[A-Z0-9]{11}\\d{2}$',required:false,maxLength:23}
+ ],source:'https://www.swift.com/swift-resource/9606/download',note:'Le RIB contient aussi les références du compte et peut être omis lorsque l’IBAN est fourni.'},
+ 'Émirats arabes unis':{banks:['Emirates NBD','First Abu Dhabi Bank'],bicCountry:'AE',fields:[
+  {key:'bic',label:'BIC / SWIFT',kind:'bic',required:true,maxLength:11},
+  {key:'iban',label:'IBAN des Émirats (23 caractères)',pattern:'^AE\\d{21}$',kind:'iban',required:true,maxLength:23}
+ ],source:'https://www.swift.com/swift-resource/9606/download',note:'Le BBAN et l’identifiant bancaire sont intégrés à l’IBAN. Ils ne sont pas recréés séparément.'},
+ 'Canada':{banks:['Royal Bank of Canada (RBC)','Bank of Montreal (BMO)'],bicCountry:'CA',fields:[
+  {key:'bic',label:'BIC / SWIFT',kind:'bic',required:true,maxLength:11},
+  {key:'transit_number',label:'Transit / succursale (5 chiffres)',pattern:'^\\d{5}$',required:true,maxLength:5},
+  {key:'institution_number',label:'Numéro d’institution (3 chiffres)',pattern:'^\\d{3}$',required:true,maxLength:3},
+  {key:'account_number',label:'Numéro de compte fourni par la banque',required:true,maxLength:16}
+ ],source:'https://www.rbcroyalbank.com/banking-services/wire-transfer.html',note:'Le registre IBAN ISO 13616 de SWIFT ne répertorie pas le Canada. RBC : compte à 7 chiffres et institution 003. BMO : compte de virement à 11 chiffres et institution 001. Aucune concaténation n’est faite ici.',bankOverrides:{
+  'Royal Bank of Canada (RBC)':{accountPattern:'^\\d{7}$',bic:'ROYCCAT2',institution:'003',source:'https://www.rbcroyalbank.com/banking-services/wire-transfer.html'},
+  'Bank of Montreal (BMO)':{accountPattern:'^\\d{11}$',bic:'BOFMCAM2',institution:'001',source:'https://www.bmo.com/accueil/popups/particuliers/foire-aux-questions-et-conseils'}
+ }},
+ 'États-Unis':{banks:['JPMorgan Chase','Bank of America'],bicCountry:'US',fields:[
+  {key:'bic',label:'BIC / SWIFT international',kind:'bic',required:true,maxLength:11},
+  {key:'transit_number',label:'ABA routing number (9 chiffres)',pattern:'^\\d{9}$',required:true,maxLength:9},
+  {key:'account_number',label:'Numéro de compte (longueur définie par la banque)',required:true,maxLength:64}
+ ],source:'https://www.aba.com/news-research/analysis-guides/routing-number-policy-procedures',note:'Le registre IBAN ISO 13616 de SWIFT ne répertorie pas les États-Unis. L’ABA établit le routing number à 9 chiffres. La longueur du compte dépend de la banque et reste non spécifiée.'},
+ 'Israël':{banks:['Bank Leumi','Bank Hapoalim'],bicCountry:'IL',fields:[
+  {key:'bic',label:'BIC / SWIFT',kind:'bic',required:true,maxLength:11},
+  {key:'iban',label:'IBAN israélien (23 caractères)',pattern:'^IL\\d{21}$',kind:'iban',required:true,maxLength:23}
+ ],source:'https://www.swift.com/swift-resource/9606/download',note:'L’IBAN inclut les identifiants de banque, d’agence et de compte selon le registre national.'},
+ 'Royaume-Uni':{banks:['HSBC UK','Barclays'],bicCountry:'GB',fields:[
+  {key:'bic',label:'BIC / SWIFT',kind:'bic',required:true,maxLength:11},
+  {key:'iban',label:'IBAN britannique (22 caractères)',pattern:'^GB\\d{2}[A-Z]{4}\\d{14}$',kind:'iban',required:true,maxLength:22},
+  {key:'transit_number',label:'Sort code (6 chiffres)',pattern:'^\\d{6}$',required:true,maxLength:6},
+  {key:'account_number',label:'Numéro de compte (8 chiffres)',pattern:'^\\d{8}$',required:true,maxLength:8}
+ ],source:'https://www.swift.com/swift-resource/9606/download',note:'Le sort code et le compte sont saisis séparément; l’IBAN est également fourni par la banque.'},
+ 'Îles Caïmans':{banks:['Cayman National Bank','Butterfield Bank (Cayman)'],bicCountry:'KY',fields:[
+  {key:'bic',label:'BIC / SWIFT',kind:'bic',required:true,maxLength:11},
+  {key:'account_number',label:'Numéro de compte fourni par la banque',required:true,maxLength:13}
+ ],source:'https://www.caymannational.com/images/documents/Wire-Transfers-to-CNB-Guide-27Nov24.pdf',note:'Cayman National documente 8 chiffres. Le format ACH cité pour Butterfield accepte jusqu’à 13 chiffres. Aucune règle IBAN, RIB ou transit n’est établie ici.',bankOverrides:{
+  'Cayman National Bank':{accountPattern:'^\\d{8}$',bic:'CNATKYKY',source:'https://www.caymannational.com/images/documents/Wire-Transfers-to-CNB-Guide-27Nov24.pdf'},
+  'Butterfield Bank (Cayman)':{accountPattern:'^\\d{1,13}$',bic:'BNTBKYKYXXX',source:'https://www.butterfieldgroup.com/sites/butterfield-corp/files/2025-11/CAYMAN%20Standard%20Settlement%20Instructions%20September%202025.pdf'}
+ }},
+ 'Arabie saoudite':{banks:['Saudi National Bank','Al Rajhi Bank'],bicCountry:'SA',fields:[
+  {key:'bic',label:'BIC / SWIFT',kind:'bic',required:true,maxLength:11},
+  {key:'iban',label:'IBAN saoudien (24 caractères)',pattern:'^SA\\d{22}$',kind:'iban',required:true,maxLength:24}
+ ],source:'https://www.swift.com/swift-resource/9606/download',note:'L’identifiant bancaire est inclus dans l’IBAN; ne pas saisir de numéro de compte séparé à partir de celui-ci.'},
+ 'Qatar':{banks:['Qatar National Bank (QNB)','Commercial Bank of Qatar'],bicCountry:'QA',fields:[
+  {key:'bic',label:'BIC / SWIFT',kind:'bic',required:true,maxLength:11},
+  {key:'iban',label:'IBAN qatari (29 caractères)',pattern:'^QA\\d{2}[A-Z]{4}[A-Z0-9]{21}$',kind:'iban',required:true,maxLength:29}
+ ],source:'https://www.swift.com/swift-resource/9606/download',note:'L’identifiant bancaire de 4 lettres est intégré à l’IBAN.'}
+};
+function independentBankFieldsFor(country,bankName){
+ const rule=INDEPENDENT_BANK_FIELD_RULES_V1[String(country||'').trim()];
+ if(!rule||!rule.banks.includes(String(bankName||'').trim()))return null;
+ const override=rule.bankOverrides?.[bankName]||{};
+ const fields=rule.fields.map(field=>{
+  const result={...field};
+  if(result.key==='bic'){
+   result.pattern='^[A-Z]{4}'+rule.bicCountry+'[A-Z0-9]{2}(?:[A-Z0-9]{3})?$';
+   if(override.bic)result.expected=override.bic;
+  }
+  if(result.key==='institution_number'&&override.institution)result.pattern='^'+override.institution+'$';
+  if(result.key==='account_number'&&override.accountPattern)result.pattern=override.accountPattern;
+  return result;
+ });
+ return {...rule,fields,bank:bankName,override};
+}
+function collectIndependentBankDetails(containerId){
+ const container=$(containerId);if(!container)return {};
+ return Object.fromEntries(Array.from(container.querySelectorAll('[data-independent-bank-field]'))
+  .map(input=>[input.dataset.independentBankField,input.value.trim()]));
+}
+function independentBankDetailsFromAccount(account){
+ return {
+  bic:account.bank_account_bic||'',iban:account.bank_account_iban||'',rib:account.bank_account_rib||'',
+  transit_number:account.bank_transit_number||'',institution_number:account.bank_institution_number||'',
+  account_number:account.bank_account_number||'',bank_code:account.bank_bank_code||'',
+  branch_code:account.bank_branch_code||'',rib_key:account.bank_rib_key||''
+ };
+}
+function independentBankIbanChecksumValid(value){
+ const iban=String(value||'').replace(/\s+/g,'').toUpperCase();
+ if(!/^[A-Z]{2}\\d{2}[A-Z0-9]+$/.test(iban))return false;
+ const rearranged=iban.slice(4)+iban.slice(0,4);let remainder=0;
+ for(const char of rearranged){
+  const digits=char>='A'&&char<='Z'?String(char.charCodeAt(0)-55):char;
+  for(const digit of digits)remainder=(remainder*10+Number(digit))%97;
+ }
+ return remainder===1;
+}
+function renderIndependentBankCoordinateFields(country,bankName,values={}){
+ const container=$('iaBankCoordinatesFields');if(!container)return;
+ const format=independentBankFieldsFor(country,bankName);
+ if(!format){container.innerHTML='<p class="small">Aucune règle documentée n’est disponible pour cette combinaison pays/banque. Aucun champ bancaire n’est créé.</p>';return;}
+ const fields=format.fields.map(field=>{
+  const value=values[field.key]||'';
+  return `<label>${esc(field.label)}${field.required?' *':' (facultatif)'}<input class="input" id="ia_bank_${field.key}" data-independent-bank-field="${field.key}" autocomplete="off" maxlength="${field.maxLength||64}" ${field.pattern?`pattern="${esc(field.pattern)}"`:''} value="${esc(value)}" ${field.required?'required':''}></label>`;
+ }).join('');
+ const expected=format.override.bic?`Le BIC publié à recopier manuellement est ${esc(format.override.bic)}.`:'Le BIC doit être recopié depuis les instructions de cette banque; son association exacte à la banque n’est pas vérifiée ici.';
+ container.innerHTML=`<section style="border:1px solid #cbd8d2;border-radius:8px;padding:10px;background:#f6faf8">
+  <strong>Coordonnées requises pour ${esc(bankName)} — saisie manuelle uniquement</strong>
+  <div class="small" style="margin:5px 0 8px">${esc(format.note||'')}</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px">${fields}</div>
+  <p class="small" style="margin:7px 0">${expected}</p>
+  <a class="small" href="${esc(format.source)}" target="_blank" rel="noopener noreferrer">Source des règles nationales</a>
+  ${format.override.source&&format.override.source!==format.source?`<br><a class="small" href="${esc(format.override.source)}" target="_blank" rel="noopener noreferrer">Source bancaire propre à cette banque</a>`:''}
+ </section>`;
+}
+function validateIndependentBankCoordinateFields(country,bankName,containerId='iaBankCoordinatesFields'){
+ const format=independentBankFieldsFor(country,bankName),container=$(containerId);
+ if(!format||!container)return 'Aucune règle bancaire documentée pour cette sélection.';
+ for(const input of container.querySelectorAll('[data-independent-bank-field]')){
+  const field=format.fields.find(item=>item.key===input.dataset.independentBankField);
+  const value=input.value.trim().replace(/\s+/g,'').toUpperCase();
+  if(field.required&&!value)return `Le champ « ${field.label} » est requis.`;
+  if(!value)continue;
+  if(field.pattern&&!new RegExp(field.pattern).test(value))return `Le format de « ${field.label} » n’est pas conforme à la règle documentée.`;
+  if(field.expected&&value!==field.expected)return `Le BIC saisi ne correspond pas au BIC publié pour ${bankName}.`;
+  if(field.kind==='iban'&&!independentBankIbanChecksumValid(value))return `La clé de contrôle de « ${field.label} » est invalide.`;
+ }
+ return '';
+}
 function renderCatalogBankAccountFields(containerId,country,bankName,values={},idPrefix){
  const container=$(containerId);
  if(!container)return;
@@ -3706,11 +3830,7 @@ function iaInitCatalog(){
   const item=ISSUER_BANK_CATALOG_V1.find(x=>x.country===country.value);
   const selected=item?.banks?.[Number(bank.value)];
   $('iaBankAddress').value=selected?.address||'';
-  renderCatalogBankAccountFields('iaBankFormatFields',country.value,selected?.name,{},'iaBank');
-  const demo=selected?iaDemoBankCoordinates(country.value,selected.name,'NOUVEAU-COMPTE'):{swift:'',iban:'',rib:''};
-  $('iaDemoSwift').value=demo.swift;
-  $('iaDemoIban').value=demo.iban;
-  $('iaDemoRib').value=demo.rib;
+  renderIndependentBankCoordinateFields(country.value,selected?.name,{});
  };
  const fill=()=>{
   const item=ISSUER_BANK_CATALOG_V1.find(x=>x.country===country.value);
@@ -3725,22 +3845,21 @@ async function iaCreate(){
   const item=ISSUER_BANK_CATALOG_V1.find(x=>x.country===$('iaCountry').value);
   const b=item?.banks?.[Number($('iaBank').value)];
   if(!b) throw new Error('Choisis une banque.');
-  const formatError=validateCatalogBankAccountFields('iaBankFormatFields');
+  const formatError=validateIndependentBankCoordinateFields(item.country,b.name);
   if(formatError)throw new Error(formatError);
-  const bankFields=collectCatalogBankAccountFields('iaBankFormatFields');
+  const bankFields=collectIndependentBankDetails('iaBankCoordinatesFields');
   const data=await iaRequest('/api/admin/independent-accounts',{method:'POST',body:JSON.stringify({
    holder:$('iaHolder').value,holder_email:$('iaHolderEmail').value,
    holder_phone:$('iaHolderPhone').value,holder_address:$('iaHolderAddress').value,
    country:item.country,bank_name:b.name,bank_address:$('iaBankAddress').value,
-   bank_transit_number:bankFields.transit_number||'',
-   bank_institution_number:bankFields.institution_number||'',
-   bank_account_number:bankFields.account_number||'',
-   bank_account_bic:bankFields.local_bic||'',
+   bank_details:bankFields,
    currency:$('iaCurrency').value,opening_balance:$('iaOpening').value,opened_at:$('iaOpened').value
   })});
   $('iaMessage').textContent='Compte créé : '+data.account.reference;
   $('iaHolder').value=''; $('iaHolderEmail').value=''; $('iaHolderPhone').value='';
-  $('iaHolderAddress').value=''; $('iaOpening').value='0'; await iaLoad();
+  $('iaHolderAddress').value=''; $('iaOpening').value='0';
+  renderIndependentBankCoordinateFields(item.country,b.name,{});
+  await iaLoad();
  }catch(e){$('iaMessage').textContent='Erreur : '+e.message;}
 }
 async function iaLoad(){
@@ -3765,11 +3884,15 @@ async function iaDetails(id){
   const d=await iaRequest('/api/admin/independent-accounts/'+id);
   const a=d.account;
   const rows=d.movements.map(m=>`<tr><td>${esc(m.created_at)}</td><td>${esc(m.kind)}</td><td>${esc(m.description)}</td><td>${iaMoney(m.amount_cents,a.currency)}</td><td>${iaMoney(m.balance_after_cents,a.currency)}</td></tr>`).join('');
+  const coordinateFormat=independentBankFieldsFor(a.country,a.bank_name);
+  const storedBankDetails=independentBankDetailsFromAccount(a);
+  const bankCoordinates=coordinateFormat?coordinateFormat.fields.map(field=>`<br>${esc(field.label)} : ${esc(storedBankDetails[field.key]||'—')}`).join(''):'<br>Règle de coordonnées non documentée pour cette banque.';
+  const legacyInternalRefs=[a.demo_swift,a.demo_iban,a.demo_rib].filter(Boolean);
   $('iaDetails').innerHTML=`<h3>${esc(a.holder)} — ${esc(a.reference)}</h3>
    <p>${esc(a.bank_name)} · ${esc(a.country)} · ${esc(a.currency)} · Solde : ${iaMoney(a.balance_cents,a.currency)}</p>
    <p><strong>Coordonnées du titulaire</strong><br>Email : ${esc(a.holder_email||'—')}<br>Téléphone : ${esc(a.holder_phone||'—')}<br>Adresse : ${esc(a.holder_address||'—')}</p>
-   <p><strong>Coordonnées fournies par la banque</strong><br>BIC local : ${esc(a.bank_account_bic||'—')}<br>Transit : ${esc(a.bank_transit_number||'—')}<br>Institution : ${esc(a.bank_institution_number||'—')}<br>Compte : ${esc(a.bank_account_number||'—')}</p>
-   <p><strong>Références internes BID — ne sont ni émises ni validées par la banque</strong><br>${esc(a.demo_swift||'—')}<br>${esc(a.demo_iban||'—')}<br>${esc(a.demo_rib||'—')}</p>
+   <p><strong>Coordonnées bancaires saisies manuellement</strong>${bankCoordinates}</p>
+   ${legacyInternalRefs.length?`<p><strong>Anciennes références internes BID — non émises ni validées par une banque</strong><br>${legacyInternalRefs.map(esc).join('<br>')}</p>`:''}
    <p><button type="button" onclick="iaEdit(${a.id})">Modifier les informations</button>
    <button type="button" onclick="iaStatement(${a.id})">Relevé PDF</button></p>
    <div style="overflow-x:auto"><table style="width:100%"><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Montant</th><th>Solde après</th></tr></thead><tbody>${rows||'<tr><td colspan="5">Aucun mouvement</td></tr>'}</tbody></table></div>`;
@@ -3802,10 +3925,15 @@ async function iaEdit(id){
  const bank=prompt('Banque référencée',a.bank_name);if(bank===null)return;
  const bankAddress=prompt('Adresse bancaire référencée',a.bank_address||'');if(bankAddress===null)return;
  const currency=prompt('Devise ISO (3 lettres)',a.currency);if(currency===null)return;
- const format=catalogBankFormatFor(country,bank);
- const bankTransitNumber=format?.transitPattern?prompt(format.transitLabel,a.bank_transit_number||''):'';if(bankTransitNumber===null)return;
- const bankAccountNumber=format?prompt(format.accountLabel,a.bank_account_number||''):'';if(bankAccountNumber===null)return;
- try{await iaRequest('/api/admin/independent-accounts/'+id,{method:'PATCH',body:JSON.stringify({holder,holder_email:holderEmail,holder_phone:holderPhone,holder_address:holderAddress,country,bank_name:bank,bank_address:bankAddress,currency,bank_transit_number:bankTransitNumber||'',bank_institution_number:format?.institutionNumber||'',bank_account_number:bankAccountNumber||'',bank_account_bic:format?.localBic||''})});await iaLoad();await iaDetails(id);}
+ const format=independentBankFieldsFor(country,bank);
+ if(!format){alert('Aucune règle bancaire documentée pour cette sélection.');return;}
+ const existing=independentBankDetailsFromAccount(a),bankDetails={};
+ for(const field of format.fields){
+  const value=prompt(field.label+(field.required?' (requis)':' (facultatif)'),existing[field.key]||'');
+  if(value===null)return;
+  bankDetails[field.key]=value;
+ }
+ try{await iaRequest('/api/admin/independent-accounts/'+id,{method:'PATCH',body:JSON.stringify({holder,holder_email:holderEmail,holder_phone:holderPhone,holder_address:holderAddress,country,bank_name:bank,bank_address:bankAddress,currency,bank_details:bankDetails})});await iaLoad();await iaDetails(id);}
  catch(e){alert(e.message);}
 }
 function iaStatement(id){
