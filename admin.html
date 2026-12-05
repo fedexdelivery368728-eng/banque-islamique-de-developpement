@@ -2639,8 +2639,9 @@ function openExternalTransferCreate(){
               </div>
             </div>
             <div id="externalIssuerCatalogPreview" style="display:none;align-items:center;gap:12px;margin-top:12px;padding:10px;background:#f7f5fb;border-radius:8px">
-              <img id="externalIssuerCatalogLogo" alt="Icône du site de la banque sélectionnée" style="width:58px;height:58px;object-fit:contain;background:white;border:1px solid #ddd;border-radius:8px;padding:5px">
-              <div><strong id="externalIssuerCatalogPreviewName"></strong><div class="small" id="externalIssuerCatalogPreviewAddress"></div><div class="small muted">Icône du site officiel — aperçu indicatif</div></div>
+              <img id="externalIssuerCatalogLogo" alt="Logo local de la banque sélectionnée" style="width:58px;height:58px;object-fit:contain;background:white;border:1px solid #ddd;border-radius:8px;padding:5px">
+              <span id="externalIssuerCatalogLogoFallback" hidden style="width:58px;height:58px;align-items:center;justify-content:center;text-align:center;white-space:pre-line;line-height:1.2;font-size:10px;background:#f4f7f6;color:#52655e;border:1px solid #cbd8d3;border-radius:8px;font-weight:700"></span>
+              <div><strong id="externalIssuerCatalogPreviewName"></strong><div class="small" id="externalIssuerCatalogPreviewAddress"></div><div class="small muted">Visuel local du catalogue — marque neutre si le logo officiel est indisponible</div></div>
             </div>
             <div id="externalIssuerBankFormatFields" style="margin-top:10px"></div>
           </div>
@@ -6229,6 +6230,27 @@ function initIssuerBankCatalog(){
 
     $('externalIssuerCountry').value=country.country;
   };
+const EXTERNAL_BANK_LOGO_FILES={
+ "Attijariwafa bank":"attijariwafa-bank.png","BANK OF AFRICA":"bank-of-africa.png",
+ "Afriland First Bank":"afriland-first-bank.png","BICEC":"bicec.png",
+ "BNP Paribas":"bnp-paribas.png","Société Générale":"societe-generale.png",
+ "Emirates NBD":"emirates-nbd.png","First Abu Dhabi Bank":"first-abu-dhabi-bank.png",
+ "Royal Bank of Canada (RBC)":"rbc.png","Bank of Montreal (BMO)":"bmo.png",
+ "JPMorgan Chase":"jpmorgan-chase.png","Bank of America":"bank-of-america.png",
+ "Bank Leumi":"bank-leumi.png","Bank Hapoalim":"bank-hapoalim.png",
+ "HSBC UK":"hsbc-uk.png","Barclays":"barclays.png",
+ "Cayman National Bank":"cayman-national-bank.png","Butterfield Bank (Cayman)":"butterfield-cayman.png",
+ "Saudi National Bank":"saudi-national-bank.png","Al Rajhi Bank":"al-rajhi-bank.png",
+ "Qatar National Bank (QNB)":"qatar-national-bank.png","Commercial Bank of Qatar":"commercial-bank-qatar.png",
+};
+function externalBankLogoFilename(bankName){return EXTERNAL_BANK_LOGO_FILES[String(bankName||'').trim()]||'unavailable.png';}
+function externalBankLogoMonogram(bankName){
+ const value=String(bankName||'').trim().toUpperCase();
+ if(/ROYAL BANK OF CANADA|\bRBC\b/.test(value))return 'RBC';
+ if(/BANK OF MONTREAL|\bBMO\b/.test(value))return 'BMO';
+ return value.split(/\s+/).filter(Boolean).slice(0,2).map(word=>word[0]).join('')||'BANK';
+}
+
 
   bankSelect.onchange=()=>{
     const country=ISSUER_BANK_CATALOG_V1.find(x=>x.country===countrySelect.value);
@@ -6244,9 +6266,12 @@ function initIssuerBankCatalog(){
     const logo=document.getElementById('externalIssuerCatalogLogo');
     document.getElementById('externalIssuerCatalogPreviewName').textContent=bank.name;
     document.getElementById('externalIssuerCatalogPreviewAddress').textContent=bank.address;
-    logo.src='https://www.google.com/s2/favicons?domain='+encodeURIComponent(bank.domain)+'&sz=128';
-    logo.onerror=()=>{logo.style.display='none';};
-    logo.onload=()=>{logo.style.display='block';};
+    const logoFallback=document.getElementById('externalIssuerCatalogLogoFallback');
+    logoFallback.hidden=true;
+    logo.style.display='block';
+    logo.onerror=()=>{logo.style.display='none';logoFallback.textContent=externalBankLogoMonogram(bank.name)+'\nLogo indisponible';logoFallback.hidden=false;logoFallback.style.display='flex';};
+    logo.onload=()=>{logo.style.display='block';logoFallback.hidden=true;};
+    logo.src='/bank-logos/'+externalBankLogoFilename(bank.name);
     preview.style.display='flex';
     if($('externalSourceType')?.value==='independent'){
       const source=externalIndependentAccountsCache.find(item=>

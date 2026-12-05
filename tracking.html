@@ -21,6 +21,9 @@ h2{font-size:19px;margin:28px 0 16px}
 .item{padding:14px;background:#f7faf8;border:1px solid #e5eee9;border-radius:10px;min-width:0}
 .item .label{display:block;color:#64746e;font-size:13px;margin-bottom:7px}
 .item strong{display:block;font-size:15px;overflow-wrap:anywhere;white-space:pre-wrap}
+.bankIdentity{display:flex;align-items:center;gap:10px;min-height:52px}
+.bankIdentity img,.bankIdentityFallback{width:52px;height:46px;flex:0 0 52px;object-fit:contain;border:1px solid #cbd8d3;border-radius:7px;background:#f4f7f6;padding:4px}
+.bankIdentityFallback{display:flex;align-items:center;justify-content:center;color:#52655e;font-size:10px;line-height:1.2;font-weight:700;white-space:pre-line;text-align:center}
 @media(max-width:560px){.wrap{margin:12px auto;padding:12px}.card{padding:20px}.details{grid-template-columns:1fr}.percent{font-size:36px}}
 </style>
 </head>
@@ -44,7 +47,8 @@ h2{font-size:19px;margin:28px 0 16px}
 <div class="details">
 <div class="item"><span class="label" id="senderLabel">Expéditeur</span><strong id="sender">—</strong></div>
 <div class="item"><span class="label" id="beneficiaryLabel">Bénéficiaire</span><strong id="beneficiary">—</strong></div>
-<div class="item"><span class="label" id="bankLabel">Banque bénéficiaire</span><strong id="bank">—</strong></div>
+<div class="item"><span class="label" id="bankLabel">Banque bénéficiaire</span><div class="bankIdentity"><img id="beneficiaryBankLogo" alt="" hidden><span class="bankIdentityFallback" id="beneficiaryBankLogoFallback" hidden></span><strong id="bank">—</strong></div></div>
+<div class="item" id="sourceBankIdentityItem" hidden><span class="label" id="sourceBankIdentityLabel">Banque émettrice</span><div class="bankIdentity"><img id="sourceBankLogo" alt="" hidden><span class="bankIdentityFallback" id="sourceBankLogoFallback" hidden></span><strong id="sourceBankIdentityName">—</strong></div></div>
 <div class="item"><span class="label" id="countryLabel">Pays du bénéficiaire</span><strong id="country">—</strong></div>
 <div class="item"><span class="label" id="amountLabel">Montant</span><strong id="amount">—</strong></div>
 <div class="item"><span class="label" id="dateLabel">Date de création</span><strong id="date">—</strong></div>
@@ -54,7 +58,6 @@ h2{font-size:19px;margin:28px 0 16px}
 <div class="details" id="independentSourceDetails" style="display:none">
 <div class="item"><span class="label" id="sourceHolderLabel">Titulaire du compte source</span><strong id="sourceHolder">—</strong></div>
 <div class="item"><span class="label" id="sourceReferenceLabel">Référence interne</span><strong id="sourceReference">—</strong></div>
-<div class="item"><span class="label" id="sourceBankLabel">Banque source</span><strong id="sourceBank">—</strong></div>
 <div class="item"><span class="label" id="sourceCountryLabel">Pays de la source</span><strong id="sourceCountry">—</strong></div>
 <div class="item"><span class="label" id="sourceAddressLabel">Adresse de la source</span><strong id="sourceAddress">—</strong></div>
 <div class="item"><span class="label" id="sourceLocalBicLabel">BIC de la banque locale</span><strong id="sourceLocalBic">—</strong></div>
@@ -82,6 +85,7 @@ bank:'Banque bénéficiaire',country:'Pays du bénéficiaire',amount:'Montant',
 date:'Date de création',reason:'Motif du virement',condition:'Conditions du virement',
 sourceHolder:'Titulaire du compte source',sourceReference:'Référence interne',
 sourceBank:'Banque source',sourceCountry:'Pays de la source',sourceAddress:'Adresse de la source',
+sourceBankIdentity:'Banque émettrice',logoUnavailable:'Logo indisponible',
 sourceLocalBic:'BIC de la banque locale',
 sourceDemoSwift:'Référence interne du projet — pas un BIC bancaire',sourceDemoIban:'IBAN de test — non utilisable pour un paiement',sourceDemoRib:'RIB de test — non utilisable pour un paiement',
 unknown:'Non renseigné'
@@ -97,6 +101,7 @@ bank:'Beneficiary bank',country:'Beneficiary country',amount:'Amount',
 date:'Creation date',reason:'Transfer reason',condition:'Transfer conditions',
 sourceHolder:'Source account holder',sourceReference:'Internal reference',
 sourceBank:'Source bank',sourceCountry:'Source country',sourceAddress:'Source address',
+sourceBankIdentity:'Issuing bank',logoUnavailable:'Logo unavailable',
 sourceLocalBic:'Local bank BIC',
 sourceDemoSwift:'Internal project reference — not a bank BIC',sourceDemoIban:'Test IBAN — not valid for payment',sourceDemoRib:'Test RIB — not valid for payment',
 unknown:'Not provided'
@@ -112,6 +117,7 @@ bank:'بنك المستفيد',country:'بلد المستفيد',amount:'الم�
 date:'تاريخ الإنشاء',reason:'سبب التحويل',condition:'شروط التحويل',
 sourceHolder:'صاحب الحساب المصدر',sourceReference:'المرجع الداخلي',
 sourceBank:'بنك المصدر',sourceCountry:'بلد المصدر',sourceAddress:'عنوان المصدر',
+sourceBankIdentity:'البنك المُصدِر',logoUnavailable:'الشعار غير متاح',
 sourceLocalBic:'رمز BIC للبنك المحلي',
 sourceDemoSwift:'مرجع داخلي للمشروع — ليس رمز BIC مصرفيًا',sourceDemoIban:'IBAN للاختبار — غير صالح للدفع',sourceDemoRib:'RIB للاختبار — غير صالح للدفع',
 unknown:'غير محدد'
@@ -148,7 +154,7 @@ $('reasonLabel').textContent=t.reason;
 $('conditionLabel').textContent=t.condition;
 $('sourceHolderLabel').textContent=t.sourceHolder;
 $('sourceReferenceLabel').textContent=t.sourceReference;
-$('sourceBankLabel').textContent=t.sourceBank;
+$('sourceBankIdentityLabel').textContent=t.sourceBankIdentity;
 $('sourceCountryLabel').textContent=t.sourceCountry;
 $('sourceAddressLabel').textContent=t.sourceAddress;
 $('sourceLocalBicLabel').textContent=t.sourceLocalBic;
@@ -201,6 +207,24 @@ function displayValue(id,value){
 $(id).textContent=String(value??'').trim()||t.unknown;
 }
 
+function showBankIdentity(prefix,name,logo){
+const img=$(prefix+'Logo'),fallback=$(prefix+'LogoFallback');
+if(!img||!fallback)return;
+const bankName=String(name||logo?.name||'').trim();
+if(prefix==='sourceBank'){
+ $('sourceBankIdentityItem').hidden=!bankName;
+ displayValue('sourceBankIdentityName',bankName);
+}else displayValue('bank',bankName);
+const showFallback=()=>{img.hidden=true;fallback.textContent=[String(logo?.monogram||'').trim(),t.logoUnavailable].filter(Boolean).join('\n');fallback.hidden=false;};
+const logoUrl=String(logo?.logoUrl||'');
+if(!logoUrl){img.hidden=true;img.removeAttribute('src');img.dataset.logoUrl='';showFallback();return;}
+img.onerror=()=>{img.dataset.logoFailed='1';showFallback();};
+img.onload=()=>{img.dataset.logoFailed='0';img.hidden=false;fallback.hidden=true;};
+img.alt=bankName+' logo';
+if(img.dataset.logoUrl!==logoUrl){img.dataset.logoUrl=logoUrl;img.dataset.logoFailed='';img.src=logoUrl;}
+if(img.dataset.logoFailed==='1')showFallback();else{img.hidden=false;fallback.hidden=true;}
+}
+
 function formatAmount(cents,currency,lang){
 const value=Number(cents);
 if(!Number.isFinite(value))return '—';
@@ -237,7 +261,7 @@ $('message').textContent=d.paused?t.paused:d.progress>=85&&!d.released85?t.waiti
 const x=d.details||{};
 displayValue('sender',x.senderName);
 displayValue('beneficiary',x.beneficiaryName);
-displayValue('bank',x.beneficiaryBank);
+showBankIdentity('beneficiaryBank',x.beneficiaryBank,x.beneficiaryBankLogo);
 displayValue('country',x.beneficiaryCountry);
 $('amount').textContent=formatAmount(x.amountCents,x.currency,lang);
 displayValue('date',formatDate(x.createdAt,lang));
@@ -245,10 +269,10 @@ displayValue('reason',x.reason);
 displayValue('condition',x.conditionText);
 const independentSource=x.sourceType==='independent';
 $('independentSourceDetails').style.display=independentSource?'grid':'none';
+showBankIdentity('sourceBank',x.sourceBank,x.sourceBankLogo);
 if(independentSource){
 displayValue('sourceHolder',x.sourceHolder||x.senderName);
 displayValue('sourceReference',x.sourceReference);
-displayValue('sourceBank',x.sourceBank);
 displayValue('sourceCountry',x.sourceCountry);
 displayValue('sourceAddress',x.sourceAddress);
 displayValue('sourceLocalBic',x.sourceLocalBic);

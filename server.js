@@ -992,15 +992,93 @@ function localizeTransferStatus(value,lang){
   const labels={pending_verification:{fr:'En attente de vérification',en:'Awaiting verification',ar:'بانتظار التحقق'},verified:{fr:'Vérifié',en:'Verified',ar:'تم التحقق'},processing:{fr:'En cours de traitement',en:'Processing',ar:'قيد المعالجة'},completed:{fr:'Terminé',en:'Completed',ar:'مكتمل'},failed:{fr:'Échoué',en:'Failed',ar:'فشل'}};
   return labels[v]?.[lang]||String(value||'—');
 }
+
+// Les logos de banque doivent être des fichiers locaux validés par une liste
+// blanche. Aucun logo BID n'est utilisé comme repli pour une autre banque.
+const BANK_LOGO_FILES={
+  'attijariwafa bank':'attijariwafa-bank.png',
+  'bank of africa':'bank-of-africa.png',
+  'afriland first bank':'afriland-first-bank.png',
+  'bicec':'bicec.png',
+  'bnp paribas':'bnp-paribas.png',
+  'societe generale':'societe-generale.png',
+  'emirates nbd':'emirates-nbd.png',
+  'first abu dhabi bank':'first-abu-dhabi-bank.png',
+  'royal bank of canada (rbc)':'rbc.png',
+  'royal bank of canada':'rbc.png',
+  'rbc':'rbc.png',
+  'bank of montreal (bmo)':'bmo.png',
+  'bank of montreal':'bmo.png',
+  'bmo':'bmo.png',
+  'jpmorgan chase':'jpmorgan-chase.png',
+  'bank of america':'bank-of-america.png',
+  'bank leumi':'bank-leumi.png',
+  'bank hapoalim':'bank-hapoalim.png',
+  'hsbc uk':'hsbc-uk.png',
+  'barclays':'barclays.png',
+  'cayman national bank':'cayman-national-bank.png',
+  'butterfield bank (cayman)':'butterfield-cayman.png',
+  'saudi national bank':'saudi-national-bank.png',
+  'al rajhi bank':'al-rajhi-bank.png',
+  'qatar national bank (qnb)':'qatar-national-bank.png',
+  'commercial bank of qatar':'commercial-bank-qatar.png',
+};
+function bankLogoDescriptor(bankName){
+  const displayName=String(bankName||'').trim();
+  const normalized=displayName.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const filename=BANK_LOGO_FILES[normalized]||null;
+  const logoPath=filename?path.join(__dirname,'bank-logos',filename):null;
+  const available=!!logoPath&&fs.existsSync(logoPath)&&fs.statSync(logoPath).isFile();
+  const upper=displayName.toUpperCase();
+  const monogram=/ROYAL BANK OF CANADA|\bRBC\b/.test(upper)?'RBC':
+    /BANK OF MONTREAL|\bBMO\b/.test(upper)?'BMO':
+    displayName.split(/\s+/).filter(Boolean).slice(0,2).map(word=>word[0]).join('').toUpperCase()||'BANK';
+  return {name:displayName||'Banque non identifiée',logoUrl:available?'/bank-logos/'+filename:null,logoPath:available?logoPath:null,monogram,fallback:!available};
+}
+function externalTransferIssuerBankName(transfer){
+  const independent=!!transfer.source_independent_account_id;
+  const saved=independent
+    ?transfer.sender_bank_name||transfer.source_independent_bank_name
+    :transfer.sender_bank_name;
+  if(String(saved||'').trim())return String(saved).trim();
+  const origin=String(independent
+    ?transfer.sender_bank_country||transfer.source_independent_country
+    :transfer.sender_bank_country||transfer.bank_origin_country||'').trim().toLowerCase();
+  return /^(ae|uae)$/.test(origin)||/dubai|dubaï|emirates|émirats|united arab emirates|الإمارات/.test(origin)
+    ?'Dubai Islamic Bank (DIB)':'Banque Islamique de Développement';
+}
+function drawBankLogoFallback(doc,descriptor,x,y){
+  doc.save();
+  doc.roundedRect(x,y,66,58,7).lineWidth(1).fillAndStroke('#f4f7f6','#cbd8d3');
+  doc.fillColor('#52655e').font('Helvetica-Bold').fontSize(15).text(descriptor.monogram,x,y+20,{width:66,align:'center',lineBreak:false});
+  doc.restore();
+}
+function drawBankLogo(doc,descriptor,x,y){
+  if(descriptor.logoPath){
+    try{doc.image(descriptor.logoPath,x,y,{fit:[66,58],align:'center',valign:'center'});return true;}
+    catch(error){console.warn('BANK_LOGO_LOAD_FAILED',descriptor.name);}
+  }
+  drawBankLogoFallback(doc,descriptor,x,y);
+  return false;
+}
+app.get('/bank-logos/:filename',(req,res)=>{
+  const filename=path.basename(String(req.params.filename||''));
+  if(!Object.values(BANK_LOGO_FILES).includes(filename))return res.sendStatus(404);
+  const logoPath=path.join(__dirname,'bank-logos',filename);
+  if(!fs.existsSync(logoPath)||!fs.statSync(logoPath).isFile())return res.sendStatus(404);
+  res.set('Cache-Control','public, max-age=86400');
+  return res.sendFile(logoPath);
+});
+
 async function generateExternalTransferPdf(transfer, sourceUser, lang='fr'){
   const translations={
-    fr:{bank:'Banque Islamique de Développement',title:'ATTESTATION DE VIREMENT',date:'Date',transfer:'Virement n°',reference:'Réf.',sourceReference:'Référence interne',senderSection:'ÉMETTEUR',beneficiarySection:'BÉNÉFICIAIRE',name:'Nom',displayName:'Nom affiché',country:'Pays',address:'Adresse',bankLabel:'Banque',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'Montant',status:'Statut du virement',pending:'En attente de justificatif',reason:'Motif',condition:'Condition du virement',verification:'Vérification en ligne',footer:'Document de simulation — non officiel. Le QR code ouvre la page de vérification.'},
-    en:{bank:'Islamic Development Bank',title:'TRANSFER CERTIFICATE',date:'Date',transfer:'Transfer no.',reference:'Reference',sourceReference:'Internal reference',senderSection:'SENDER',beneficiarySection:'BENEFICIARY',name:'Name',displayName:'Display name',country:'Country',address:'Address',bankLabel:'Bank',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'Amount',status:'Transfer status',pending:'Awaiting supporting documents',reason:'Reason',condition:'Transfer conditions',verification:'Online verification',footer:'Simulation document — not official. The QR code opens the verification page.'},
-    ar:{bank:'بنك التنمية الإسلامي',title:'شهادة تحويل',date:'التاريخ',transfer:'رقم التحويل',reference:'المرجع',sourceReference:'المرجع الداخلي',senderSection:'المرسِل',beneficiarySection:'المستفيد',name:'الاسم',displayName:'الاسم المعروض',country:'البلد',address:'العنوان',bankLabel:'البنك',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'المبلغ',status:'حالة التحويل',pending:'بانتظار المستندات الداعمة',reason:'السبب',condition:'شروط التحويل',verification:'التحقق عبر الإنترنت',footer:'مستند تجريبي غير رسمي. يفتح رمز QR صفحة التحقق.'}
+    fr:{bank:'Banque Islamique de Développement',title:'ATTESTATION DE VIREMENT',date:'Date',transfer:'Virement n°',reference:'Réf.',sourceReference:'Référence interne',senderSection:'ÉMETTEUR',beneficiarySection:'BÉNÉFICIAIRE',name:'Nom',displayName:'Nom affiché',country:'Pays',address:'Adresse',bankLabel:'Banque',bankUnknown:'Banque bénéficiaire non identifiée',logoFallback:'Logo indisponible — repère neutre',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'Montant',status:'Statut du virement',pending:'En attente de justificatif',reason:'Motif',condition:'Condition du virement',verification:'Vérification en ligne',footer:'Document de simulation — non officiel. Le QR code ouvre la page de vérification.'},
+    en:{bank:'Islamic Development Bank',title:'TRANSFER CERTIFICATE',date:'Date',transfer:'Transfer no.',reference:'Reference',sourceReference:'Internal reference',senderSection:'SENDER',beneficiarySection:'BENEFICIARY',name:'Name',displayName:'Display name',country:'Country',address:'Address',bankLabel:'Bank',bankUnknown:'Beneficiary bank not identified',logoFallback:'Logo unavailable — neutral mark',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'Amount',status:'Transfer status',pending:'Awaiting supporting documents',reason:'Reason',condition:'Transfer conditions',verification:'Online verification',footer:'Simulation document — not official. The QR code opens the verification page.'},
+    ar:{bank:'بنك التنمية الإسلامي',title:'شهادة تحويل',date:'التاريخ',transfer:'رقم التحويل',reference:'المرجع',sourceReference:'المرجع الداخلي',senderSection:'المرسِل',beneficiarySection:'المستفيد',name:'الاسم',displayName:'الاسم المعروض',country:'البلد',address:'العنوان',bankLabel:'البنك',bankUnknown:'بنك المستفيد غير محدد',logoFallback:'الشعار غير متاح — علامة محايدة',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'المبلغ',status:'حالة التحويل',pending:'بانتظار المستندات الداعمة',reason:'السبب',condition:'شروط التحويل',verification:'التحقق عبر الإنترنت',footer:'مستند تجريبي غير رسمي. يفتح رمز QR صفحة التحقق.'}
   };
   const t=translations[lang]||translations.fr;
   const independentSource=!!transfer.source_independent_account_id;
-  const originCountry=String(independentSource?transfer.source_independent_country:transfer.sender_bank_country||transfer.bank_origin_country||sourceUser?.bank_country||'').trim().toLowerCase();
+  const originCountry=String(independentSource?transfer.sender_bank_country||transfer.source_independent_country:transfer.sender_bank_country||transfer.bank_origin_country||sourceUser?.bank_country||'').trim().toLowerCase();
   const countryName=value=>{
     const v=String(value||'').trim(), k=v.toLowerCase();
     if(['ma','mar','maroc','morocco'].includes(k)) return lang==='en'?'Morocco':lang==='ar'?'المغرب':'Maroc';
@@ -1021,7 +1099,7 @@ async function generateExternalTransferPdf(transfer, sourceUser, lang='fr'){
   doc.opacity(1);
   const chunks=[]; doc.on('data',chunk=>chunks.push(chunk));
   const finished=new Promise((resolve,reject)=>{doc.on('end',()=>resolve(Buffer.concat(chunks)));doc.on('error',reject);});
-  const fontPath=path.join(__dirname,'fonts','NotoSansArabic[wdth,wght].ttf'), logoPath=path.join(__dirname,'IMG_4145.jpeg');
+  const fontPath=path.join(__dirname,'fonts','NotoSansArabic[wdth,wght].ttf');
   const orderNumber=transfer.order_number||'OV-'+String(transfer.id).padStart(8,'0');
   const verificationUrl='https://bid-developpement.com/attestation-verification?ref='+encodeURIComponent(orderNumber);
   const qrDataUrl=await QRCode.toDataURL(verificationUrl,{width:180,margin:1,errorCorrectionLevel:'M'});
@@ -1029,31 +1107,28 @@ async function generateExternalTransferPdf(transfer, sourceUser, lang='fr'){
   const amount=(Number(transfer.amount_cents||0)/100).toLocaleString(lang==='en'?'en-US':lang==='ar'?'ar':'fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+(transfer.currency||'USD');
   const date=transfer.created_at?new Date(transfer.created_at).toLocaleString(lang==='en'?'en-GB':lang==='ar'?'ar':'fr-FR'):'—';
   // Le pays du compte source prime sur les anciennes valeurs par défaut du virement.
-  const issuerBank=String(independentSource?transfer.sender_bank_name||transfer.source_independent_bank_name:transfer.sender_bank_name||issuerDefaults.bank);
+  const issuerBank=externalTransferIssuerBankName(transfer);
   const issuerAddress=String(independentSource?transfer.sender_bank_address||transfer.source_independent_bank_address:transfer.sender_bank_address||issuerDefaults.address);
   const issuerBic=String(independentSource?transfer.sender_bank_bic||'':transfer.sender_bank_bic||issuerDefaults.bic);
   const issuerCountry=String(independentSource?transfer.sender_bank_country||transfer.source_independent_country:transfer.sender_bank_country||transfer.bank_origin_country||issuerDefaults.country);
   const issuerRib=String(independentSource?transfer.sender_bank_rib||'':transfer.sender_bank_rib||'—');
   const issuerIban=String(independentSource?transfer.sender_iban||'':'');
   const senderDisplayName=String(independentSource?transfer.sender_display_name||transfer.source_independent_holder:transfer.sender_display_name||sourceUser?.name||sourceUser?.email||'—');
+  const beneficiaryBank=String(transfer.bank_name||'').trim();
+  const sourceLogo=bankLogoDescriptor(issuerBank);
+  const beneficiaryLogo=bankLogoDescriptor(beneficiaryBank);
   const sourceName=String(independentSource?transfer.source_independent_holder:sourceUser?.name||sourceUser?.email||'—');
   const simulatedValue=value=>value?String(value)+' — COORDONNÉE DE TEST, NON UTILISABLE POUR UN PAIEMENT':'—';
   const headerTitle=issuerBank;
   const headerAddress=isDubai?'شارع المكتوم، بور سعيد، ديرة، ص.ب 1080، دبي، الإمارات العربية المتحدة':issuerAddress;
   const rtl=isDubai||lang==='ar';
   doc.font(fontPath).fillColor('#073d34');
-  if(fs.existsSync(logoPath)){
-    doc.image(logoPath,48,20,{fit:[66,58]});
-    doc.image(logoPath,476,20,{fit:[66,58]});
-  }
-  // Nom de la banque en deux langues, avec un véritable retour à la ligne.
-  const bankLabelFr=issuerBank;
-  const bankLabelAr=isDubai?'بنك دبي الإسلامي':issuerBank;
-  // Les deux en-têtes affichent les mêmes deux lignes bilingues.
-  doc.font(fontPath).fontSize(7.5).fillColor('#073d34').text(bankLabelFr,8,81,{width:145,align:'center',lineBreak:false});
-  doc.font(fontPath).fontSize(8).fillColor('#073d34').text(bankLabelAr,8,94,{width:145,align:'center',lineBreak:false});
-  doc.font(fontPath).fontSize(7.5).fillColor('#073d34').text(bankLabelFr,437,81,{width:145,align:'center',lineBreak:false});
-  doc.font(fontPath).fontSize(8).fillColor('#073d34').text(bankLabelAr,437,94,{width:145,align:'center',lineBreak:false});
+  const sourceLogoLoaded=drawBankLogo(doc,sourceLogo,48,20);
+  const beneficiaryLogoLoaded=drawBankLogo(doc,beneficiaryLogo,476,20);
+  doc.font(fontPath).fontSize(7.5).fillColor('#073d34').text(issuerBank,8,81,{width:145,align:'center',lineBreak:false});
+  doc.font(fontPath).fontSize(7.5).fillColor('#073d34').text(beneficiaryBank||t.bankUnknown,437,81,{width:145,align:'center',lineBreak:false});
+  if(!sourceLogoLoaded)doc.font(fontPath).fontSize(6.5).fillColor('#697772').text(t.logoFallback,8,94,{width:145,align:'center',lineBreak:false});
+  if(!beneficiaryLogoLoaded)doc.font(fontPath).fontSize(6.5).fillColor('#697772').text(t.logoFallback,437,94,{width:145,align:'center',lineBreak:false});
   doc.moveTo(30,108).lineWidth(1.6).strokeColor(accent).stroke();
   doc.fontSize(21).fillColor('#073d34').text(t.title,35,126,{width:525,align:'center',lineBreak:false});
   doc.font(fontPath).fontSize(12).fillColor('#202725').text(t.transfer+' '+orderNumber,35,157,{width:525,align:'center',lineBreak:false});
@@ -5903,7 +5978,8 @@ app.get('/api/transfer-tracking/:token',(req,res)=>{
           sourceHolder:transfer.source_independent_holder||'',
           sourceType:transfer.source_independent_account_id?'independent':'client',
           sourceReference:transfer.source_independent_reference||'',
-          sourceBank:transfer.sender_bank_name||transfer.source_independent_bank_name||'',
+          sourceBank:externalTransferIssuerBankName(transfer),
+          sourceBankLogo:(()=>{const logo=bankLogoDescriptor(externalTransferIssuerBankName(transfer));return {name:logo.name,logoUrl:logo.logoUrl,monogram:logo.monogram,fallback:logo.fallback};})(),
           sourceCountry:transfer.sender_bank_country||transfer.bank_origin_country||transfer.source_independent_country||'',
           sourceAddress:transfer.sender_bank_address||transfer.bank_origin_address||transfer.source_independent_bank_address||'',
           sourceLocalBic:publishedBankAccountFormat(transfer.sender_bank_country,transfer.sender_bank_name)?.localBic||'',
@@ -5941,6 +6017,7 @@ app.get('/api/transfer-tracking/:token',(req,res)=>{
           beneficiaryCountry:beneficiary?.bank_country||beneficiary?.country||'',
           amountCents:Number(transfer.amount_cents)||0,
           currency:transfer.currency||'',
+          beneficiaryBankLogo:(()=>{const logo=bankLogoDescriptor(transfer.bank_name||'');return {name:logo.name,logoUrl:logo.logoUrl,monogram:logo.monogram,fallback:logo.fallback};})(),
           reason:transfer.reason||'',
           conditionText:transfer.condition_text||'',
           createdAt:transfer.created_at||''
