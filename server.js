@@ -194,6 +194,9 @@ ensureExternalTransferColumn("source_independent_holder_address","TEXT NOT NULL 
 ensureExternalTransferColumn("source_independent_demo_swift","TEXT NOT NULL DEFAULT ''");
 ensureExternalTransferColumn("source_independent_demo_iban","TEXT NOT NULL DEFAULT ''");
 ensureExternalTransferColumn("source_independent_demo_rib","TEXT NOT NULL DEFAULT ''");
+ensureExternalTransferColumn('sender_bank_transit_number',"TEXT NOT NULL DEFAULT ''");
+ensureExternalTransferColumn('sender_bank_institution_number',"TEXT NOT NULL DEFAULT ''");
+ensureExternalTransferColumn('sender_bank_account_number',"TEXT NOT NULL DEFAULT ''");
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS admin_transfer_profiles (
@@ -338,6 +341,10 @@ ensureIndependentAccountColumn('holder_address',"TEXT NOT NULL DEFAULT ''");
 ensureIndependentAccountColumn('demo_swift',"TEXT NOT NULL DEFAULT ''");
 ensureIndependentAccountColumn('demo_iban',"TEXT NOT NULL DEFAULT ''");
 ensureIndependentAccountColumn('demo_rib',"TEXT NOT NULL DEFAULT ''");
+ensureIndependentAccountColumn('bank_transit_number',"TEXT NOT NULL DEFAULT ''");
+ensureIndependentAccountColumn('bank_institution_number',"TEXT NOT NULL DEFAULT ''");
+ensureIndependentAccountColumn('bank_account_number',"TEXT NOT NULL DEFAULT ''");
+ensureIndependentAccountColumn('bank_account_bic',"TEXT NOT NULL DEFAULT ''");
 
 const demoBankCountryCodes={
  'Maroc':'MA','Cameroun':'CM','France':'FR','Émirats arabes unis':'AE',
@@ -400,6 +407,46 @@ function validateExternalBankDetails({accountNo,iban,bic}){
   }
 
   return {ok:true,level:'format_and_checksum_only'};
+}
+
+const PUBLISHED_BANK_ACCOUNT_FORMATS=[
+  {country:'Canada',bank:'Royal Bank of Canada (RBC)',localBic:'ROYCCAT2',institutionNumber:'003',transitPattern:/^\d{5}$/,accountPattern:/^\d{7}$/},
+  {country:'Canada',bank:'Bank of Montreal (BMO)',localBic:'BOFMCAM2',institutionNumber:'001',transitPattern:/^\d{5}$/,accountPattern:/^\d{11}$/},
+  {country:'Îles Caïmans',bank:'Cayman National Bank',localBic:'CNATKYKY',transitPattern:null,accountPattern:/^\d{8}$/},
+  {country:'Îles Caïmans',bank:'Butterfield Bank (Cayman)',localBic:'BNTBKYKYXXX',transitPattern:null,accountPattern:/^\d{1,13}$/}
+];
+function normalizeBankCatalogKey(value){
+  return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+}
+function publishedBankAccountFormat(country,bank){
+  const normalizedCountry=normalizeBankCatalogKey(country);
+  const normalizedBank=normalizeBankCatalogKey(bank);
+  return PUBLISHED_BANK_ACCOUNT_FORMATS.find(item=>
+    normalizeBankCatalogKey(item.country)===normalizedCountry&&
+    normalizeBankCatalogKey(item.bank)===normalizedBank
+  )||null;
+}
+function validatePublishedBankAccountDetails(country,bank,details={}){
+  const format=publishedBankAccountFormat(country,bank);
+  if(!format)return {ok:true,format:null,details:{transit_number:'',institution_number:'',account_number:'',local_bic:''}};
+  const transitNumber=String(details.transit_number||'').trim();
+  const institutionNumber=String(details.institution_number||'').trim();
+  const accountNumber=String(details.account_number||'').trim();
+  const localBic=String(details.local_bic||'').trim().toUpperCase();
+  if(!format.accountPattern.test(accountNumber))return {ok:false,error:'BANK_ACCOUNT_NUMBER_FORMAT_INVALID'};
+  if(format.transitPattern){
+    if(!format.transitPattern.test(transitNumber))return {ok:false,error:'BANK_TRANSIT_NUMBER_FORMAT_INVALID'};
+    if(institutionNumber!==format.institutionNumber)return {ok:false,error:'BANK_INSTITUTION_NUMBER_INVALID'};
+  }else if(transitNumber||institutionNumber){
+    return {ok:false,error:'BANK_TRANSIT_NOT_USED'};
+  }
+  if(localBic&&localBic!==format.localBic)return {ok:false,error:'LOCAL_BANK_BIC_MISMATCH'};
+  return {ok:true,format,details:{
+    transit_number:transitNumber,
+    institution_number:format.institutionNumber||'',
+    account_number:accountNumber,
+    local_bic:format.localBic
+  }};
 }
 
 async function sendInfobipSms({to, text}){
@@ -3808,6 +3855,9 @@ app.post('/api/admin/external-transfers',adminAuth,(req,res)=>{
     let senderBankRib='';
     let senderRib='';
     let senderIban='';
+    let senderBankTransitNumber='';
+    let senderBankInstitutionNumber='';
+    let senderBankAccountNumber='';
     if(independentSource){
       issuerCountry=String(req.body.issuerCountry||'').trim();
       senderBankName=String(req.body.issuerBankName||'').trim();
@@ -3819,10 +3869,24 @@ app.post('/api/admin/external-transfers',adminAuth,(req,res)=>{
       if(!senderDisplayName){
         return res.status(400).json({error:'SENDER_DISPLAY_NAME_REQUIRED'});
       }
-      const demo=independentDemoCoordinates(issuerCountry,senderBankName,independentSource.reference);
-      senderBankBic=demo.demo_swift;
-      senderBankRib=demo.demo_rib;
-      senderIban=demo.demo_iban;
+      const bankDetailsCheck=validatePublishedBankAccountDetails(issuerCountry,senderBankName,{
+        transit_number:req.body.issuerTransitNumber,
+        institution_number:req.body.issuerInstitutionNumber,
+        account_number:req.body.issuerAccountNumber,
+        local_bic:req.body.issuerLocalBic
+      });
+      if(!bankDetailsCheck.ok)return res.status(400).json({error:bankDetailsCheck.error});
+      if(bankDetailsCheck.format){
+        senderBankBic=bankDetailsCheck.details.local_bic;
+        senderBankTransitNumber=bankDetailsCheck.details.transit_number;
+        senderBankInstitutionNumber=bankDetailsCheck.details.institution_number;
+        senderBankAccountNumber=bankDetailsCheck.details.account_number;
+      }else{
+        const demo=independentDemoCoordinates(issuerCountry,senderBankName,independentSource.reference);
+        senderBankBic=demo.demo_swift;
+        senderBankRib=demo.demo_rib;
+        senderIban=demo.demo_iban;
+      }
     }else{
       const sourceCountry=String(sourceUser.bank_country||sourceUser.country||'MA').trim().toUpperCase();
       const sourceIsDubai=/^(AE|UAE)$/.test(sourceCountry);
@@ -3870,7 +3934,8 @@ app.post('/api/admin/external-transfers',adminAuth,(req,res)=>{
       accountNo,iban,bic,amountCents,currency,reason,beneficiaryEmail,beneficiaryPhone,
       notificationMethod,notificationLanguage,issuerCountry,senderBankAddress,senderBankName,
       senderBankAddress,senderBankBic,senderRib,senderIban,'pending_verification',conditionText,0,
-      '','','',issuerCountry,senderDisplayName,senderBankRib,now,now
+      '','','',issuerCountry,senderDisplayName,senderBankRib,
+      senderBankTransitNumber,senderBankInstitutionNumber,senderBankAccountNumber,now,now
     ];
 
     const insertColumns=[
@@ -3886,7 +3951,8 @@ app.post('/api/admin/external-transfers',adminAuth,(req,res)=>{
       'bank_origin_country','bank_origin_address','sender_bank_name','sender_bank_address',
       'sender_bank_bic','sender_rib','sender_iban','status','condition_text','condition_completed',
       'provider','provider_transfer_id','provider_status','sender_bank_country',
-      'sender_display_name','sender_bank_rib','created_at','updated_at'
+      'sender_display_name','sender_bank_rib','sender_bank_transit_number',
+      'sender_bank_institution_number','sender_bank_account_number','created_at','updated_at'
     ];
 
     if(insertColumns.length!==insertValues.length){
@@ -5729,7 +5795,8 @@ app.get('/api/transfer-tracking/:token',(req,res)=>{
           sourceBank:transfer.sender_bank_name||transfer.source_independent_bank_name||'',
           sourceCountry:transfer.sender_bank_country||transfer.bank_origin_country||transfer.source_independent_country||'',
           sourceAddress:transfer.sender_bank_address||transfer.bank_origin_address||transfer.source_independent_bank_address||'',
-          sourceDemoSwift:transfer.sender_bank_bic||'',
+          sourceLocalBic:publishedBankAccountFormat(transfer.sender_bank_country,transfer.sender_bank_name)?.localBic||'',
+          sourceDemoSwift:publishedBankAccountFormat(transfer.sender_bank_country,transfer.sender_bank_name)?'':transfer.sender_bank_bic||'',
           sourceDemoIban:transfer.sender_iban||'',
           sourceDemoRib:transfer.sender_bank_rib||'',
           beneficiaryName:transfer.beneficiary_name||'',
@@ -5871,14 +5938,24 @@ app.post('/api/admin/independent-accounts', adminAuth, (req,res)=>{
     const currency=String(req.body.currency||'').trim().toUpperCase();
     const opened=String(req.body.opened_at||now().slice(0,10)).slice(0,10);
     const opening=independentMoneyToCents(req.body.opening_balance||0);
+    const bankDetailsCheck=validatePublishedBankAccountDetails(country,bank,{
+      transit_number:req.body.bank_transit_number,
+      institution_number:req.body.bank_institution_number,
+      account_number:req.body.bank_account_number,
+      local_bic:req.body.bank_account_bic
+    });
+    if(!bankDetailsCheck.ok)return res.status(400).json({error:bankDetailsCheck.error});
+    const bankDetails=bankDetailsCheck.details;
     if(!holder||!country||!bank||!/^[A-Z]{3}$/.test(currency)||opening===null||!/^\d{4}-\d{2}-\d{2}$/.test(opened))
       return res.status(400).json({error:'INVALID_ACCOUNT_DATA'});
     const create=db.transaction(()=>{
       const result=db.prepare(`INSERT INTO independent_accounts
        (holder,holder_email,holder_phone,holder_address,country,bank_name,bank_address,
-        currency,balance_cents,status,opened_at,created_at,updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?, 'active',?,?,?)`)
-       .run(holder,holderEmail,holderPhone,holderAddress,country,bank,address,currency,opening,opened,now(),now());
+        currency,balance_cents,status,opened_at,bank_transit_number,bank_institution_number,
+        bank_account_number,bank_account_bic,created_at,updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?, 'active',?,?,?,?,?,?,?)`)
+       .run(holder,holderEmail,holderPhone,holderAddress,country,bank,address,currency,opening,opened,
+         bankDetails.transit_number,bankDetails.institution_number,bankDetails.account_number,bankDetails.local_bic,now(),now());
       const id=Number(result.lastInsertRowid);
       const ref='INT-DEMO-'+String(id).padStart(6,'0');
       const demo=independentDemoCoordinates(country,bank,ref);
@@ -5923,6 +6000,18 @@ app.patch('/api/admin/independent-accounts/:id', adminAuth, (req,res)=>{
       const address=String(req.body.bank_address??row.bank_address).trim().slice(0,240);
       const currency=String(req.body.currency??row.currency).trim().toUpperCase();
       const opened=String(req.body.opened_at??row.opened_at).slice(0,10);
+      const bankDetailsCheck=validatePublishedBankAccountDetails(country,bank,{
+        transit_number:req.body.bank_transit_number??row.bank_transit_number,
+        institution_number:req.body.bank_institution_number??row.bank_institution_number,
+        account_number:req.body.bank_account_number??row.bank_account_number,
+        local_bic:req.body.bank_account_bic??row.bank_account_bic
+      });
+      if(!bankDetailsCheck.ok){
+        const error=new Error(bankDetailsCheck.error);
+        error.code=bankDetailsCheck.error;
+        throw error;
+      }
+      const bankDetails=bankDetailsCheck.details;
       if(!holder||!country||!bank||!/^[A-Z]{3}$/.test(currency)||!/^\d{4}-\d{2}-\d{2}$/.test(opened)){
         const error=new Error('INVALID_ACCOUNT_DATA');
         error.code='INVALID_ACCOUNT_DATA';
@@ -5942,15 +6031,18 @@ app.patch('/api/admin/independent-accounts/:id', adminAuth, (req,res)=>{
       }
       const demo=independentDemoCoordinates(country,bank,row.reference||`INT-DEMO-${id}`);
       db.prepare(`UPDATE independent_accounts SET holder=?,holder_email=?,holder_phone=?,holder_address=?,
-        country=?,bank_name=?,bank_address=?,currency=?,demo_swift=?,demo_iban=?,demo_rib=?,opened_at=?,updated_at=? WHERE id=?`)
+        country=?,bank_name=?,bank_address=?,currency=?,demo_swift=?,demo_iban=?,demo_rib=?,opened_at=?,
+        bank_transit_number=?,bank_institution_number=?,bank_account_number=?,bank_account_bic=?,updated_at=? WHERE id=?`)
         .run(holder,holderEmail,holderPhone,holderAddress,country,bank,address,currency,
-          demo.demo_swift,demo.demo_iban,demo.demo_rib,opened,now(),id);
+          demo.demo_swift,demo.demo_iban,demo.demo_rib,opened,bankDetails.transit_number,
+          bankDetails.institution_number,bankDetails.account_number,bankDetails.local_bic,now(),id);
       return independentAccountWithDemoCoordinates(db.prepare('SELECT * FROM independent_accounts WHERE id=?').get(id));
     });
     return res.json({ok:true,account:updateAccount.immediate()});
   }catch(error){
     if(error.code==='ACCOUNT_NOT_FOUND') return res.status(404).json({error:error.code});
     if(error.code==='INVALID_ACCOUNT_DATA') return res.status(400).json({error:error.code});
+    if(['BANK_ACCOUNT_NUMBER_FORMAT_INVALID','BANK_TRANSIT_NUMBER_FORMAT_INVALID','BANK_INSTITUTION_NUMBER_INVALID','BANK_TRANSIT_NOT_USED','LOCAL_BANK_BIC_MISMATCH'].includes(error.code)) return res.status(400).json({error:error.code});
     if(error.code==='ACCOUNT_CURRENCY_LOCKED_BY_TRANSFER') return res.status(409).json({error:error.code});
     console.error('INDEPENDENT_ACCOUNT_UPDATE_FAILED',error);
     return res.status(500).json({error:'INDEPENDENT_ACCOUNT_UPDATE_FAILED'});

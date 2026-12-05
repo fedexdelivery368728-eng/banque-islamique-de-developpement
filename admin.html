@@ -987,16 +987,27 @@ input[type="datetime-local"]:focus{
 <section class="card" id="independentAccountsModule" style="margin:18px 0;padding:20px">
  <h2>Comptes internes indépendants</h2>
  <p style="padding:10px;background:#fff4e5;border:1px solid #e8c58c;border-radius:8px;color:#744b12">
-  Registre interne de simulation : ces comptes et relevés ne sont pas émis par les banques référencées et ne sont pas valables pour paiement.
+  Registre interne de démonstration : ces comptes et relevés ne sont pas émis par les banques référencées et ne sont pas valables pour paiement.
  </p>
  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
   <label>Titulaire<input id="iaHolder" class="input" maxlength="160"></label>
+  <label>Email de contact<input id="iaHolderEmail" class="input" type="email" maxlength="200"></label>
+  <label>Téléphone de contact<input id="iaHolderPhone" class="input" type="tel" maxlength="40"></label>
+  <label style="grid-column:1/-1">Adresse de contact<input id="iaHolderAddress" class="input" maxlength="240"></label>
   <label>Pays<select id="iaCountry" class="input"></select></label>
   <label>Banque référencée<select id="iaBank" class="input"></select></label>
+  <label style="grid-column:1/-1">Adresse bancaire référencée<input id="iaBankAddress" class="input" maxlength="240"></label>
+  <div id="iaBankFormatFields" style="grid-column:1/-1"></div>
   <label>Devise (code ISO)<input id="iaCurrency" class="input" maxlength="3" placeholder="EUR"></label>
   <label>Solde initial<input id="iaOpening" class="input" type="number" min="0" step="0.01" value="0"></label>
   <label>Date d’ouverture<input id="iaOpened" class="input" type="date"></label>
  </div>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:10px">
+  <label>SWIFT de test — non utilisable pour un paiement<input id="iaDemoSwift" class="input" readonly></label>
+  <label>IBAN de test — non utilisable pour un paiement<input id="iaDemoIban" class="input" readonly></label>
+  <label>RIB de test — non utilisable pour un paiement<input id="iaDemoRib" class="input" readonly></label>
+ </div>
+ <p class="small muted">Les coordonnées générées sont des données de test. Elles ne correspondent à aucun compte bancaire et ne peuvent pas être utilisées pour un paiement.</p>
  <p><button type="button" class="primary" onclick="iaCreate()">Créer le compte interne</button></p>
  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0">
   <input id="iaSearch" placeholder="Rechercher titulaire, banque, pays ou référence" style="flex:1;min-width:220px;padding:10px" oninput="iaLoad()">
@@ -2636,6 +2647,7 @@ function openExternalTransferCreate(){
               <img id="externalIssuerCatalogLogo" alt="Icône du site de la banque sélectionnée" style="width:58px;height:58px;object-fit:contain;background:white;border:1px solid #ddd;border-radius:8px;padding:5px">
               <div><strong id="externalIssuerCatalogPreviewName"></strong><div class="small" id="externalIssuerCatalogPreviewAddress"></div><div class="small muted">Icône du site officiel — aperçu indicatif</div></div>
             </div>
+            <div id="externalIssuerBankFormatFields" style="margin-top:10px"></div>
           </div>
 
           <div id="externalIndependentIssuerFields" style="display:none;grid-column:1/-1;border:1px solid #e8c58c;border-radius:8px;padding:12px;background:#fffaf0">
@@ -3267,7 +3279,9 @@ async function createExternalTransfer(){
         alert('Choisissez le pays et la banque émettrice dans le catalogue.');
         return;
       }
-      independentIssuer={country:catalogCountry.country,bank:selectedBank};
+      const bankDetailsError=validateCatalogBankAccountFields('externalIssuerBankFormatFields');
+      if(bankDetailsError){alert(bankDetailsError);return;}
+      independentIssuer={country:catalogCountry.country,bank:selectedBank,fields:collectCatalogBankAccountFields('externalIssuerBankFormatFields')};
     }
     if(sourceType==='independent'&&!$('externalIndependentSenderName').value.trim()){
       alert('Saisissez le nom de l’émetteur.');
@@ -3352,6 +3366,10 @@ async function createExternalTransfer(){
             issuerCountry:independentIssuer.country,
             issuerBankName:independentIssuer.bank.name,
             issuerBankAddress:independentIssuer.bank.address,
+            issuerTransitNumber:independentIssuer.fields.transit_number||'',
+            issuerInstitutionNumber:independentIssuer.fields.institution_number||'',
+            issuerAccountNumber:independentIssuer.fields.account_number||'',
+            issuerLocalBic:independentIssuer.fields.local_bic||'',
             senderDisplayName:$('externalIndependentSenderName').value.trim()
           }),
 
@@ -3614,6 +3632,56 @@ const iaRequest = async (url, options={}) => {
  if(!r.ok) throw new Error(data.error||('HTTP '+r.status));
  return data;
 };
+function catalogBankFormatFor(country,bankName){
+ const normalizedCountry=String(country||'').trim().toLowerCase();
+ const normalizedBank=String(bankName||'').trim().toLowerCase();
+ const countryItem=ISSUER_BANK_CATALOG_V1.find(item=>item.country.toLowerCase()===normalizedCountry);
+ const bank=countryItem?.banks?.find(item=>item.name.toLowerCase()===normalizedBank);
+ return bank?.accountFormat||null;
+}
+function renderCatalogBankAccountFields(containerId,country,bankName,values={},idPrefix){
+ const container=$(containerId);
+ if(!container)return;
+ const format=catalogBankFormatFor(country,bankName);
+ if(!format){container.innerHTML='';return;}
+ const makeField=(key,label,pattern,value,readOnly=false)=>{
+   const fixedLength=Number(/\\d\{(\d+)\}/.exec(pattern||'')?.[1]||0);
+   const maxLength=key==='local_bic'?format.localBic.length:fixedLength||13;
+   return `<label>${esc(label)}<input id="${idPrefix}_${key}" data-bank-field="${key}" inputmode="numeric" autocomplete="off" maxlength="${maxLength}" pattern="${esc(pattern||'')}" value="${esc(value||'')}" ${readOnly?'readonly':''}></label>`;
+ };
+ let fields=makeField('local_bic','BIC de la banque locale (publié)',null,values.local_bic||format.localBic,true);
+ if(format.transitPattern){
+   fields+=makeField('transit_number',format.transitLabel,format.transitPattern,values.transit_number);
+   fields+=makeField('institution_number','Numéro d’institution (fixe)',null,format.institutionNumber,true);
+ }
+ fields+=makeField('account_number',format.accountLabel,format.accountPattern,values.account_number);
+ container.innerHTML=`<section style="border:1px solid #cbd8d2;border-radius:8px;padding:10px;background:#f6faf8">
+   <strong>Coordonnées fournies par la banque — aucune valeur n’est générée</strong>
+   <div class="small" style="margin:5px 0 8px">${esc(format.transitRule)}</div>
+   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px">${fields}</div>
+   ${format.correspondent?`<p class="small" style="margin-bottom:0"><strong>Banque correspondante — information séparée :</strong> ${esc(format.correspondent)}</p>`:''}
+   <a class="small" href="${esc(format.source)}" target="_blank" rel="noopener noreferrer">Consulter la source publiée des règles de compte</a>
+   ${format.bicSource?`<br><a class="small" href="${esc(format.bicSource)}" target="_blank" rel="noopener noreferrer">Consulter la source publiée du BIC local</a>`:''}
+ </section>`;
+}
+function collectCatalogBankAccountFields(containerId){
+ const container=$(containerId);
+ if(!container)return {};
+ return Object.fromEntries(Array.from(container.querySelectorAll('[data-bank-field]'))
+   .map(input=>[input.dataset.bankField,input.value.trim()]));
+}
+function validateCatalogBankAccountFields(containerId){
+ const container=$(containerId);
+ if(!container)return 'Impossible de préparer les champs bancaires.';
+ const inputs=Array.from(container.querySelectorAll('[data-bank-field]'));
+ for(const input of inputs){
+   if(input.readOnly)continue;
+   if(!input.value.trim())return 'Saisissez '+input.closest('label').childNodes[0].textContent.trim()+'.';
+   if(input.pattern&&!new RegExp(input.pattern).test(input.value.trim()))
+     return 'Le format de « '+input.closest('label').childNodes[0].textContent.trim()+' » ne correspond pas aux règles publiées.';
+ }
+ return '';
+}
 const iaDemoCountryCodes={
  'Maroc':'MA','Cameroun':'CM','France':'FR','Émirats arabes unis':'AE',
  'Canada':'CA','États-Unis':'US','Israël':'IL','Royaume-Uni':'GB',
@@ -3638,6 +3706,7 @@ function iaInitCatalog(){
   const item=ISSUER_BANK_CATALOG_V1.find(x=>x.country===country.value);
   const selected=item?.banks?.[Number(bank.value)];
   $('iaBankAddress').value=selected?.address||'';
+  renderCatalogBankAccountFields('iaBankFormatFields',country.value,selected?.name,{},'iaBank');
   const demo=selected?iaDemoBankCoordinates(country.value,selected.name,'NOUVEAU-COMPTE'):{swift:'',iban:'',rib:''};
   $('iaDemoSwift').value=demo.swift;
   $('iaDemoIban').value=demo.iban;
@@ -3656,10 +3725,17 @@ async function iaCreate(){
   const item=ISSUER_BANK_CATALOG_V1.find(x=>x.country===$('iaCountry').value);
   const b=item?.banks?.[Number($('iaBank').value)];
   if(!b) throw new Error('Choisis une banque.');
+  const formatError=validateCatalogBankAccountFields('iaBankFormatFields');
+  if(formatError)throw new Error(formatError);
+  const bankFields=collectCatalogBankAccountFields('iaBankFormatFields');
   const data=await iaRequest('/api/admin/independent-accounts',{method:'POST',body:JSON.stringify({
    holder:$('iaHolder').value,holder_email:$('iaHolderEmail').value,
    holder_phone:$('iaHolderPhone').value,holder_address:$('iaHolderAddress').value,
    country:item.country,bank_name:b.name,bank_address:$('iaBankAddress').value,
+   bank_transit_number:bankFields.transit_number||'',
+   bank_institution_number:bankFields.institution_number||'',
+   bank_account_number:bankFields.account_number||'',
+   bank_account_bic:bankFields.local_bic||'',
    currency:$('iaCurrency').value,opening_balance:$('iaOpening').value,opened_at:$('iaOpened').value
   })});
   $('iaMessage').textContent='Compte créé : '+data.account.reference;
@@ -3692,7 +3768,8 @@ async function iaDetails(id){
   $('iaDetails').innerHTML=`<h3>${esc(a.holder)} — ${esc(a.reference)}</h3>
    <p>${esc(a.bank_name)} · ${esc(a.country)} · ${esc(a.currency)} · Solde : ${iaMoney(a.balance_cents,a.currency)}</p>
    <p><strong>Coordonnées du titulaire</strong><br>Email : ${esc(a.holder_email||'—')}<br>Téléphone : ${esc(a.holder_phone||'—')}<br>Adresse : ${esc(a.holder_address||'—')}</p>
-   <p><strong>Coordonnées de test — non valides pour paiement</strong><br>SWIFT : ${esc(a.demo_swift||'—')}<br>IBAN : ${esc(a.demo_iban||'—')}<br>RIB : ${esc(a.demo_rib||'—')}</p>
+   <p><strong>Coordonnées fournies par la banque</strong><br>BIC local : ${esc(a.bank_account_bic||'—')}<br>Transit : ${esc(a.bank_transit_number||'—')}<br>Institution : ${esc(a.bank_institution_number||'—')}<br>Compte : ${esc(a.bank_account_number||'—')}</p>
+   <p><strong>Références internes BID — ne sont ni émises ni validées par la banque</strong><br>${esc(a.demo_swift||'—')}<br>${esc(a.demo_iban||'—')}<br>${esc(a.demo_rib||'—')}</p>
    <p><button type="button" onclick="iaEdit(${a.id})">Modifier les informations</button>
    <button type="button" onclick="iaStatement(${a.id})">Relevé PDF</button></p>
    <div style="overflow-x:auto"><table style="width:100%"><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Montant</th><th>Solde après</th></tr></thead><tbody>${rows||'<tr><td colspan="5">Aucun mouvement</td></tr>'}</tbody></table></div>`;
@@ -3725,7 +3802,10 @@ async function iaEdit(id){
  const bank=prompt('Banque référencée',a.bank_name);if(bank===null)return;
  const bankAddress=prompt('Adresse bancaire référencée',a.bank_address||'');if(bankAddress===null)return;
  const currency=prompt('Devise ISO (3 lettres)',a.currency);if(currency===null)return;
- try{await iaRequest('/api/admin/independent-accounts/'+id,{method:'PATCH',body:JSON.stringify({holder,holder_email:holderEmail,holder_phone:holderPhone,holder_address:holderAddress,country,bank_name:bank,bank_address:bankAddress,currency})});await iaLoad();await iaDetails(id);}
+ const format=catalogBankFormatFor(country,bank);
+ const bankTransitNumber=format?.transitPattern?prompt(format.transitLabel,a.bank_transit_number||''):'';if(bankTransitNumber===null)return;
+ const bankAccountNumber=format?prompt(format.accountLabel,a.bank_account_number||''):'';if(bankAccountNumber===null)return;
+ try{await iaRequest('/api/admin/independent-accounts/'+id,{method:'PATCH',body:JSON.stringify({holder,holder_email:holderEmail,holder_phone:holderPhone,holder_address:holderAddress,country,bank_name:bank,bank_address:bankAddress,currency,bank_transit_number:bankTransitNumber||'',bank_institution_number:format?.institutionNumber||'',bank_account_number:bankAccountNumber||'',bank_account_bic:format?.localBic||''})});await iaLoad();await iaDetails(id);}
  catch(e){alert(e.message);}
 }
 function iaStatement(id){
@@ -5942,8 +6022,19 @@ const ISSUER_BANK_CATALOG_V1 = [
     {name:"First Abu Dhabi Bank", address:"Al Qurm Business Park, Abu Dhabi, Émirats arabes unis", domain:"bankfab.com"}
   ]},
   {country:"Canada", banks:[
-    {name:"Royal Bank of Canada (RBC)", address:"200 Bay Street, Toronto, Ontario, Canada", domain:"rbc.com"},
-    {name:"Bank of Montreal (BMO)", address:"100 King Street West, Toronto, Ontario, Canada", domain:"bmo.com"}
+    {name:"Royal Bank of Canada (RBC)", address:"200 Bay Street, Toronto, Ontario, Canada", domain:"rbc.com", accountFormat:{
+      localBic:"ROYCCAT2", institutionNumber:"003", transitPattern:"^\\d{5}$", accountPattern:"^\\d{7}$",
+      transitLabel:"Transit / succursale (5 chiffres)", accountLabel:"Compte (7 chiffres)",
+      transitRule:"Fournir séparément le transit à 5 chiffres, le compte à 7 chiffres et le numéro d’institution 003. Ne pas les concaténer automatiquement.",
+      source:"https://www.rbcroyalbank.com/banking-services/wire-transfer.html"
+    }},
+    {name:"Bank of Montreal (BMO)", address:"100 King Street West, Toronto, Ontario, Canada", domain:"bmo.com", accountFormat:{
+      localBic:"BOFMCAM2", institutionNumber:"001", transitPattern:"^\\d{5}$", accountPattern:"^\\d{11}$",
+      transitLabel:"Transit de succursale (5 chiffres)", accountLabel:"Compte pour virement (11 chiffres : 4 + 7)",
+      transitRule:"Le numéro de routage est //CC0001 suivi du transit à 5 chiffres. Le numéro de compte de virement fourni par BMO est composé de 4 chiffres de succursale et 7 chiffres de compte.",
+      correspondent:"Pour les virements USD uniquement : correspondant BMO Bank N.A., BIC HATRUS44 ou ABA Fedwire 071000288. Ces identifiants ne remplacent pas le BIC local BOFMCAM2.",
+      source:"https://www.bmo.com/accueil/popups/particuliers/foire-aux-questions-et-conseils"
+    }}
   ]},
   {country:"États-Unis", banks:[
     {name:"JPMorgan Chase", address:"270 Park Avenue, New York, NY, États-Unis", domain:"jpmorganchase.com"},
@@ -5958,8 +6049,17 @@ const ISSUER_BANK_CATALOG_V1 = [
     {name:"Barclays", address:"1 Churchill Place, Londres, Royaume-Uni", domain:"home.barclays"}
   ]},
   {country:"Îles Caïmans", banks:[
-    {name:"Cayman National Bank", address:"200 Elgin Avenue, George Town, Grand Cayman, Îles Caïmans", domain:"caymannational.com"},
-    {name:"Butterfield Bank (Cayman)", address:"12 Albert Panton Street, George Town, Grand Cayman, Îles Caïmans", domain:"butterfieldgroup.com"}
+    {name:"Cayman National Bank", address:"200 Elgin Avenue, George Town, Grand Cayman, Îles Caïmans", domain:"caymannational.com", accountFormat:{
+      localBic:"CNATKYKY", accountPattern:"^\\d{8}$", accountLabel:"Compte local (8 chiffres)",
+      transitRule:"Compte local à 8 chiffres. Aucun numéro de transit n’est requis pour ce format. Les comptes des banques correspondantes figurant sur des instructions de virement ne sont pas le compte du bénéficiaire.",
+      source:"https://www.caymannational.com/images/documents/Wire-Transfers-to-CNB-Guide-27Nov24.pdf"
+    }},
+    {name:"Butterfield Bank (Cayman)", address:"12 Albert Panton Street, George Town, Grand Cayman, Îles Caïmans", domain:"butterfieldgroup.com", accountFormat:{
+      localBic:"BNTBKYKYXXX", accountPattern:"^\\d{1,13}$", accountLabel:"Compte local (1 à 13 chiffres)",
+      transitRule:"Aucun transit n’est demandé dans le format ACH local Cayman décrit par RBC. Compte numérique de 13 chiffres au maximum; quelques comptes comptent 11 chiffres. Les règles de zéros initiaux dépendent du préfixe (136/840 : pas de zéro à ajouter; comptes commençant par 1 ou 2 : zéros initiaux requis dans le format de paiement). Saisir uniquement la valeur fournie par la banque ou confirmée pour le réseau utilisé; aucune complétion automatique.",
+      source:"https://www.rbcroyalbank.com/caribbean/digital-hub/ach-feature.html",
+      bicSource:"https://www.butterfieldgroup.com/sites/butterfield-corp/files/2025-11/CAYMAN%20Standard%20Settlement%20Instructions%20September%202025.pdf"
+    }}
   ]},
   {country:"Arabie saoudite", banks:[
     {name:"Saudi National Bank", address:"King Fahd Road, Al Aqeeq, Riyad, Arabie saoudite", domain:"alahli.com"},
@@ -6024,6 +6124,13 @@ function initIssuerBankCatalog(){
       const source=externalIndependentAccountsCache.find(item=>
         String(item.id)===$('externalSourceIndependentAccountId')?.value
       );
+      const useSavedDetails=source&&source.country===country.country&&source.bank_name===bank.name;
+      renderCatalogBankAccountFields('externalIssuerBankFormatFields',country.country,bank.name,useSavedDetails?{
+        transit_number:source.bank_transit_number,
+        institution_number:source.bank_institution_number,
+        account_number:source.bank_account_number,
+        local_bic:source.bank_account_bic
+      }:{},'externalIssuer');
       const demo=iaDemoBankCoordinates(country.country,bank.name,source?.reference||'APERÇU');
       $('externalIndependentDemoSwift').value=demo.swift;
       $('externalIndependentDemoIban').value=demo.iban;
