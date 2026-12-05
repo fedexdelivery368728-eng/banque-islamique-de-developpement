@@ -2619,6 +2619,36 @@ function openExternalTransferCreate(){
             <div id="externalSourceAccountInfo" class="small muted">Sélectionnez un compte source pour afficher ses coordonnées bancaires.</div>
           </div>
 
+          <div id="externalIssuerCatalogPanel" style="grid-column:1/-1;border:1px solid #c9bce8;border-radius:9px;padding:12px;background:#fff">
+            <strong>Catalogue de banques — sélection par pays</strong>
+            <p class="small muted">Référentiel informatif. La sélection n'atteste aucune relation avec la banque et ne fournit aucune coordonnée bancaire vérifiée.</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div>
+                <label>Pays du catalogue</label>
+                <select id="externalIssuerCatalogCountry"><option value="">Choisir un pays</option></select>
+              </div>
+              <div>
+                <label>Banque du pays sélectionné</label>
+                <select id="externalIssuerCatalogBank" disabled><option value="">Choisir une banque</option></select>
+              </div>
+            </div>
+            <div id="externalIssuerCatalogPreview" style="display:none;align-items:center;gap:12px;margin-top:12px;padding:10px;background:#f7f5fb;border-radius:8px">
+              <img id="externalIssuerCatalogLogo" alt="Icône du site de la banque sélectionnée" style="width:58px;height:58px;object-fit:contain;background:white;border:1px solid #ddd;border-radius:8px;padding:5px">
+              <div><strong id="externalIssuerCatalogPreviewName"></strong><div class="small" id="externalIssuerCatalogPreviewAddress"></div><div class="small muted">Icône du site officiel — aperçu indicatif</div></div>
+            </div>
+          </div>
+
+          <div id="externalIndependentIssuerFields" style="display:none;grid-column:1/-1;border:1px solid #e8c58c;border-radius:8px;padding:12px;background:#fffaf0">
+            <strong>Coordonnées de test de l’émetteur</strong>
+            <p class="small muted">Ces valeurs ne sont pas émises ou vérifiées par la banque sélectionnée et ne peuvent pas servir à un paiement.</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <label>Nom de l’émetteur (saisie manuelle)<input id="externalIndependentSenderName" maxlength="160"></label>
+              <label>SWIFT de test — non utilisable pour un paiement<input id="externalIndependentDemoSwift" readonly></label>
+              <label>IBAN de test — non utilisable pour un paiement<input id="externalIndependentDemoIban" readonly></label>
+              <label>RIB de test — non utilisable pour un paiement<input id="externalIndependentDemoRib" readonly></label>
+            </div>
+          </div>
+
           <div id="externalIssuerCustomization" style="grid-column:1/-1;border:1px solid #b9a7df;border-radius:8px;padding:12px;background:#f8f5ff">
             <h3 style="margin:0 0 10px">Personnalisation de la banque émettrice</h3>
 
@@ -2626,33 +2656,6 @@ function openExternalTransferCreate(){
             <select id="externalIssuerProfile">
               <option value="">Personnalisation ponctuelle</option>
             </select>
-
-            <div style="border:1px solid #c9bce8;border-radius:9px;padding:12px;margin:12px 0;background:#fff">
-              <strong>Catalogue de banques — sélection par pays</strong>
-              <p class="small muted">Référentiel indépendant. Ces banques ne sont pas partenaires ni représentantes de la plateforme BID.</p>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-                <div>
-                  <label>Pays du catalogue</label>
-                  <select id="externalIssuerCatalogCountry">
-                    <option value="">Choisir un pays</option>
-                  </select>
-                </div>
-                <div>
-                  <label>Banque du pays sélectionné</label>
-                  <select id="externalIssuerCatalogBank" disabled>
-                    <option value="">Choisir une banque</option>
-                  </select>
-                </div>
-              </div>
-              <div id="externalIssuerCatalogPreview" style="display:none;align-items:center;gap:12px;margin-top:12px;padding:10px;background:#f7f5fb;border-radius:8px">
-                <img id="externalIssuerCatalogLogo" alt="Icône du site de la banque sélectionnée" style="width:58px;height:58px;object-fit:contain;background:white;border:1px solid #ddd;border-radius:8px;padding:5px">
-                <div>
-                  <strong id="externalIssuerCatalogPreviewName"></strong>
-                  <div class="small" id="externalIssuerCatalogPreviewAddress"></div>
-                  <div class="small muted">Icône du site officiel — aperçu indicatif</div>
-                </div>
-              </div>
-            </div>
 
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
               <div>
@@ -2972,9 +2975,13 @@ function updateExternalSourceType(){
   const clientSelection=$('externalClientSourceSelection');
   const independentSelection=$('externalIndependentSourceSelection');
   const issuerCustomization=$('externalIssuerCustomization');
+  const issuerCatalogPanel=$('externalIssuerCatalogPanel');
+  const independentIssuerFields=$('externalIndependentIssuerFields');
   if(clientSelection)clientSelection.style.display=isIndependent?'none':'';
   if(independentSelection)independentSelection.style.display=isIndependent?'':'none';
   if(issuerCustomization)issuerCustomization.style.display=isIndependent?'none':'';
+  if(issuerCatalogPanel)issuerCatalogPanel.style.display=isIndependent?'':'none';
+  if(independentIssuerFields)independentIssuerFields.style.display=isIndependent?'':'none';
   if(!isIndependent){
     const currencySelect=$('externalCurrency');
     const selectedOption=currencySelect?.selectedOptions[0];
@@ -2985,6 +2992,9 @@ function updateExternalSourceType(){
   if(info)info.textContent=isIndependent
     ? 'Sélectionnez un compte indépendant pour afficher ses coordonnées enregistrées.'
     : 'Sélectionnez un compte source pour afficher ses coordonnées bancaires.';
+  if(isIndependent&&$('externalSourceIndependentAccountId')?.value){
+    $('externalSourceIndependentAccountId').dispatchEvent(new Event('change'));
+  }
 }
 
 async function loadExternalTransferUsers(){
@@ -3073,8 +3083,13 @@ async function loadExternalIndependentAccounts(){
       if(!info)return;
       if(!account){
         info.textContent='Sélectionnez un compte indépendant pour afficher ses coordonnées enregistrées.';
+        $('externalIndependentSenderName').value='';
+        $('externalIndependentDemoSwift').value='';
+        $('externalIndependentDemoIban').value='';
+        $('externalIndependentDemoRib').value='';
         return;
       }
+      syncIssuerBankCatalogFromSource(account.country,account.bank_name);
       const currencySelect=$('externalCurrency');
       let currencyOption=Array.from(currencySelect.options).find(option=>option.value===account.currency);
       if(!currencyOption){
@@ -3091,9 +3106,18 @@ async function loadExternalIndependentAccounts(){
         'Pays : '+(account.country||'—'),
         'Banque : '+(account.bank_name||'—'),
         'Adresse : '+(account.bank_address||'—'),
+        'Email de contact : '+(account.holder_email||'—'),
+        'Téléphone : '+(account.holder_phone||'—'),
+        'Adresse du titulaire : '+(account.holder_address||'—'),
         'Devise : '+(account.currency||'—'),
-        'Solde : '+iaMoney(account.balance_cents,account.currency)
+        'Solde : '+iaMoney(account.balance_cents,account.currency),
+        'SWIFT de test (non valide pour paiement) : '+(account.demo_swift||'—'),
+        'IBAN de test (non valide pour paiement) : '+(account.demo_iban||'—'),
+        'RIB de test (non valide pour paiement) : '+(account.demo_rib||'—')
       ].join(' · ');
+      $('externalIndependentDemoSwift').value=account.demo_swift||'';
+      $('externalIndependentDemoIban').value=account.demo_iban||'';
+      $('externalIndependentDemoRib').value=account.demo_rib||'';
     };
   }catch(error){
     console.error('Chargement des comptes indépendants impossible',error);
@@ -3231,6 +3255,24 @@ async function createExternalTransfer(){
       alert('Sélectionnez le compte indépendant source.');
       return;
     }
+    let independentIssuer=null;
+    if(sourceType==='independent'){
+      const selectedCountry=$('externalIssuerCatalogCountry').value;
+      const selectedBankIndex=$('externalIssuerCatalogBank').value;
+      const catalogCountry=ISSUER_BANK_CATALOG_V1.find(item=>item.country===selectedCountry);
+      const selectedBank=catalogCountry && /^\d+$/.test(selectedBankIndex)
+        ? catalogCountry.banks[Number(selectedBankIndex)]
+        : null;
+      if(!selectedBank){
+        alert('Choisissez le pays et la banque émettrice dans le catalogue.');
+        return;
+      }
+      independentIssuer={country:catalogCountry.country,bank:selectedBank};
+    }
+    if(sourceType==='independent'&&!$('externalIndependentSenderName').value.trim()){
+      alert('Saisissez le nom de l’émetteur.');
+      return;
+    }
 
     if(sourceType==='client'&&(!$('externalIssuerCountry').value.trim() ||
        !$('externalIssuerBankName').value.trim() ||
@@ -3305,7 +3347,13 @@ async function createExternalTransfer(){
             issuerBankAddress:$('externalIssuerBankAddress').value.trim(),
             issuerBankBic:$('externalIssuerBankBic').value.trim(),
             senderDisplayName:$('externalSenderDisplayName').value.trim()
-          }:{sourceIndependentAccountId}),
+          }:{
+            sourceIndependentAccountId,
+            issuerCountry:independentIssuer.country,
+            issuerBankName:independentIssuer.bank.name,
+            issuerBankAddress:independentIssuer.bank.address,
+            senderDisplayName:$('externalIndependentSenderName').value.trim()
+          }),
 
           beneficiaryName,
           beneficiaryCountry,
@@ -3566,15 +3614,41 @@ const iaRequest = async (url, options={}) => {
  if(!r.ok) throw new Error(data.error||('HTTP '+r.status));
  return data;
 };
+const iaDemoCountryCodes={
+ 'Maroc':'MA','Cameroun':'CM','France':'FR','Émirats arabes unis':'AE',
+ 'Canada':'CA','États-Unis':'US','Israël':'IL','Royaume-Uni':'GB',
+ 'Îles Caïmans':'KY','Arabie saoudite':'SA','Qatar':'QA'
+};
+function iaDemoBankCoordinates(country,bank,reference='APERÇU'){
+ const token=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  .toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,20)||'BANQUE';
+ const prefix=`DEMO-NONVALID-${iaDemoCountryCodes[country]||'XX'}-${token(bank)}`;
+ const ref=token(reference);
+ return {
+  swift:`${prefix}-SWIFT-${ref}`,
+  iban:`${prefix}-IBAN-${ref}`,
+  rib:`${prefix}-RIB-${ref}`
+ };
+}
 function iaInitCatalog(){
  const country=$('iaCountry'), bank=$('iaBank');
  if(!country||!bank) return;
  country.innerHTML=ISSUER_BANK_CATALOG_V1.map(x=>`<option>${esc(x.country)}</option>`).join('');
+ const updatePreview=()=>{
+  const item=ISSUER_BANK_CATALOG_V1.find(x=>x.country===country.value);
+  const selected=item?.banks?.[Number(bank.value)];
+  $('iaBankAddress').value=selected?.address||'';
+  const demo=selected?iaDemoBankCoordinates(country.value,selected.name,'NOUVEAU-COMPTE'):{swift:'',iban:'',rib:''};
+  $('iaDemoSwift').value=demo.swift;
+  $('iaDemoIban').value=demo.iban;
+  $('iaDemoRib').value=demo.rib;
+ };
  const fill=()=>{
   const item=ISSUER_BANK_CATALOG_V1.find(x=>x.country===country.value);
   bank.innerHTML=(item?.banks||[]).map((b,i)=>`<option value="${i}">${esc(b.name)}</option>`).join('');
+  updatePreview();
  };
- country.onchange=fill; fill();
+ country.onchange=fill; bank.onchange=updatePreview; fill();
  $('iaOpened').value=new Date().toISOString().slice(0,10);
 }
 async function iaCreate(){
@@ -3583,11 +3657,14 @@ async function iaCreate(){
   const b=item?.banks?.[Number($('iaBank').value)];
   if(!b) throw new Error('Choisis une banque.');
   const data=await iaRequest('/api/admin/independent-accounts',{method:'POST',body:JSON.stringify({
-   holder:$('iaHolder').value,country:item.country,bank_name:b.name,bank_address:b.address,
+   holder:$('iaHolder').value,holder_email:$('iaHolderEmail').value,
+   holder_phone:$('iaHolderPhone').value,holder_address:$('iaHolderAddress').value,
+   country:item.country,bank_name:b.name,bank_address:$('iaBankAddress').value,
    currency:$('iaCurrency').value,opening_balance:$('iaOpening').value,opened_at:$('iaOpened').value
   })});
   $('iaMessage').textContent='Compte créé : '+data.account.reference;
-  $('iaHolder').value=''; $('iaOpening').value='0'; await iaLoad();
+  $('iaHolder').value=''; $('iaHolderEmail').value=''; $('iaHolderPhone').value='';
+  $('iaHolderAddress').value=''; $('iaOpening').value='0'; await iaLoad();
  }catch(e){$('iaMessage').textContent='Erreur : '+e.message;}
 }
 async function iaLoad(){
@@ -3614,6 +3691,8 @@ async function iaDetails(id){
   const rows=d.movements.map(m=>`<tr><td>${esc(m.created_at)}</td><td>${esc(m.kind)}</td><td>${esc(m.description)}</td><td>${iaMoney(m.amount_cents,a.currency)}</td><td>${iaMoney(m.balance_after_cents,a.currency)}</td></tr>`).join('');
   $('iaDetails').innerHTML=`<h3>${esc(a.holder)} — ${esc(a.reference)}</h3>
    <p>${esc(a.bank_name)} · ${esc(a.country)} · ${esc(a.currency)} · Solde : ${iaMoney(a.balance_cents,a.currency)}</p>
+   <p><strong>Coordonnées du titulaire</strong><br>Email : ${esc(a.holder_email||'—')}<br>Téléphone : ${esc(a.holder_phone||'—')}<br>Adresse : ${esc(a.holder_address||'—')}</p>
+   <p><strong>Coordonnées de test — non valides pour paiement</strong><br>SWIFT : ${esc(a.demo_swift||'—')}<br>IBAN : ${esc(a.demo_iban||'—')}<br>RIB : ${esc(a.demo_rib||'—')}</p>
    <p><button type="button" onclick="iaEdit(${a.id})">Modifier les informations</button>
    <button type="button" onclick="iaStatement(${a.id})">Relevé PDF</button></p>
    <div style="overflow-x:auto"><table style="width:100%"><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Montant</th><th>Solde après</th></tr></thead><tbody>${rows||'<tr><td colspan="5">Aucun mouvement</td></tr>'}</tbody></table></div>`;
@@ -3639,10 +3718,14 @@ async function iaArchive(id){
 async function iaEdit(id){
  const d=await iaRequest('/api/admin/independent-accounts/'+id),a=d.account;
  const holder=prompt('Titulaire',a.holder);if(holder===null)return;
+ const holderEmail=prompt('Email de contact',a.holder_email||'');if(holderEmail===null)return;
+ const holderPhone=prompt('Téléphone de contact',a.holder_phone||'');if(holderPhone===null)return;
+ const holderAddress=prompt('Adresse de contact',a.holder_address||'');if(holderAddress===null)return;
  const country=prompt('Pays',a.country);if(country===null)return;
  const bank=prompt('Banque référencée',a.bank_name);if(bank===null)return;
+ const bankAddress=prompt('Adresse bancaire référencée',a.bank_address||'');if(bankAddress===null)return;
  const currency=prompt('Devise ISO (3 lettres)',a.currency);if(currency===null)return;
- try{await iaRequest('/api/admin/independent-accounts/'+id,{method:'PATCH',body:JSON.stringify({holder,country,bank_name:bank,currency})});await iaLoad();await iaDetails(id);}
+ try{await iaRequest('/api/admin/independent-accounts/'+id,{method:'PATCH',body:JSON.stringify({holder,holder_email:holderEmail,holder_phone:holderPhone,holder_address:holderAddress,country,bank_name:bank,bank_address:bankAddress,currency})});await iaLoad();await iaDetails(id);}
  catch(e){alert(e.message);}
 }
 function iaStatement(id){
@@ -5937,7 +6020,42 @@ function initIssuerBankCatalog(){
     logo.onerror=()=>{logo.style.display='none';};
     logo.onload=()=>{logo.style.display='block';};
     preview.style.display='flex';
+    if($('externalSourceType')?.value==='independent'){
+      const source=externalIndependentAccountsCache.find(item=>
+        String(item.id)===$('externalSourceIndependentAccountId')?.value
+      );
+      const demo=iaDemoBankCoordinates(country.country,bank.name,source?.reference||'APERÇU');
+      $('externalIndependentDemoSwift').value=demo.swift;
+      $('externalIndependentDemoIban').value=demo.iban;
+      $('externalIndependentDemoRib').value=demo.rib;
+    }
   };
+}
+
+function syncIssuerBankCatalogFromSource(countryValue,bankValue){
+  const countrySelect=document.getElementById('externalIssuerCatalogCountry');
+  const bankSelect=document.getElementById('externalIssuerCatalogBank');
+  if(!countrySelect||!bankSelect)return;
+  if($('externalSourceType')?.value==='independent'){
+    $('externalIndependentDemoSwift').value='';
+    $('externalIndependentDemoIban').value='';
+    $('externalIndependentDemoRib').value='';
+  }
+  const normalized=String(countryValue||'').trim().toLowerCase();
+  const country=ISSUER_BANK_CATALOG_V1.find(item=>item.country.toLowerCase()===normalized);
+  if(!country){
+    countrySelect.value='';
+    bankSelect.innerHTML='<option value="">Choisir une banque</option>';
+    bankSelect.disabled=true;
+    return;
+  }
+  countrySelect.value=country.country;
+  countrySelect.dispatchEvent(new Event('change'));
+  const index=country.banks.findIndex(item=>item.name.toLowerCase()===String(bankValue||'').trim().toLowerCase());
+  if(index>=0){
+    bankSelect.value=String(index);
+    bankSelect.dispatchEvent(new Event('change'));
+  }
 }
 
 function syncIssuerBankCatalogFromFields(){
