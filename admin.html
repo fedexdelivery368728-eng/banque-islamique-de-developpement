@@ -803,9 +803,9 @@ input[type="datetime-local"]:focus{
       </h2>
 
       <p class="muted" style="margin:6px 0 0">
-        Les virements créés ici sont simulés.
+        Les virements créés ici sont des opérations de test.
         Ils restent en attente et ne créditent le solde du client
-        qu'après validation.
+        qu’après validation.
       </p>
     </div>
 
@@ -1736,7 +1736,7 @@ function printIncomingTransferOrder(id){
           <dt>Référence</dt><dd>${esc(row.reference || '—')}</dd>
           <dt>Date de validation</dt><dd>${esc(date)}</dd>
         </dl>
-        <p class="notice">Document récapitulatif de simulation.</p>
+        <p class="notice">Document récapitulatif de démonstration.</p>
         <button type="button" onclick="window.print()">Imprimer</button>
       </body>
     </html>`);
@@ -2069,7 +2069,7 @@ function openIncomingCreate(){
         </div>
 
         <p class="small muted">
-          Ceci est un virement simulé de simulation.
+          Il s’agit d’un virement de test.
           Il reste en attente jusqu'à sa validation
           depuis l'administration.
         </p>
@@ -2397,15 +2397,22 @@ async function deleteExternalTransfer(id){
   catch(e) { alert('Impossible de vérifier ce virement.'); return; }
   if(!row){ alert('Virement introuvable dans la liste.'); return; }
   const ref=row.reference||('Virement #'+id);
-  if(!confirm('Supprimer le virement '+ref+' ? Cette action le retirera de la liste. Une copie de contrôle sera conservée dans le journal administratif.')) return;
+  const independent=!!row.source_independent_account_id;
+  const confirmation=independent
+    ?'Supprimer définitivement le virement '+ref+' ? Cette suppression est irréversible et son lien public de suivi sera désactivé.'
+    :'Supprimer le virement '+ref+' ? Cette action le retirera de la liste. Une copie de contrôle sera conservée dans le journal administratif.';
+  if(!confirm(confirmation)) return;
   try{
     await api('/api/admin/external-transfers/'+Number(id),{method:'DELETE'});
-    alert('Virement supprimé de la liste.');
+    alert(independent?'Virement supprimé définitivement.':'Virement supprimé de la liste.');
     await loadExternalTransfers();
   }catch(e){
-    alert(e.error==='COMPLETED_TRANSFER_LOCKED'
+    const errorCode=e.error||e.code;
+    alert(errorCode==='COMPLETED_TRANSFER_LOCKED'
       ? 'Un virement terminé ne peut pas être supprimé.'
-      : 'Impossible de supprimer ce virement.');
+      : errorCode==='TRANSFER_DEBIT_NOT_REGULARIZED'
+        ? 'Ce virement est en cours de traitement; régularisez son débit avant de le supprimer.'
+        : 'Impossible de supprimer ce virement.');
   }
 }
 
@@ -2414,12 +2421,16 @@ async function editExternalTransfer(id){
   try{row=(await api('/api/admin/external-transfers')).find(x=>Number(x.id)===Number(id));}catch(e){alert('Impossible de charger le virement.');return;}
   if(!row){alert('Virement introuvable.');return;}
   const ask=(label,key)=>{const v=prompt(label,row[key]||'');return v===null?null:v.trim();};
-  const fields=[['Nom du bénéficiaire','beneficiary_name'],['Pays du bénéficiaire','beneficiary_country'],['Banque bénéficiaire','bank_name'],['IBAN / compte','iban'],['BIC / SWIFT','bic'],['Pays de la banque émettrice','bank_origin_country'],['Adresse de la banque émettrice','bank_origin_address'],['Motif','reason'],['Conditions du virement','condition_text']];
+  const accountField=row.iban?['IBAN bénéficiaire','iban']:['Numéro de compte bénéficiaire','account_no'];
+  const fields=[['Nom du bénéficiaire','beneficiary_name'],['Pays du bénéficiaire','beneficiary_country'],['Banque bénéficiaire','bank_name'],['Adresse de la banque bénéficiaire','bank_address'],accountField,['BIC / SWIFT','bic'],['Pays de la banque émettrice','bank_origin_country'],['Adresse de la banque émettrice','bank_origin_address'],['Motif','reason'],['Conditions du virement','condition_text']];
+  if(row.source_independent_account_id){
+    fields.push(['Banque source','sender_bank_name'],['Pays de la banque source','sender_bank_country'],['Adresse de la banque source','sender_bank_address'],['Nom affiché de l’émetteur','sender_display_name'],['BIC / SWIFT source','sender_bank_bic'],['Transit source','sender_bank_transit_number'],['Numéro d’institution source','sender_bank_institution_number'],['Numéro de compte source','sender_bank_account_number'],['IBAN source','sender_iban'],['RIB source','sender_bank_rib']);
+  }
   const payload={};
-  for(const [label,key] of fields){const value=ask(label,key==='iban'?(row.iban||row.account_no):key);if(value===null)return;payload[key]=value;}
+  for(const [label,key] of fields){const value=ask(label,key);if(value===null)return;payload[key]=value;}
   const lang=prompt('Langue de l’attestation et du QR : fr, en ou ar',row.notification_language||'fr');if(lang===null)return;if(!['fr','en','ar'].includes(lang.trim())){alert('Langue invalide.');return;}payload.notification_language=lang.trim();
   try{const result=await api('/api/admin/external-transfers/'+Number(id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(result?.ok!==true)throw new Error('Réponse inattendue');await loadExternalTransfers();alert('Modifications enregistrées. Le montant et la référence sont inchangés.');}
-  catch(e){console.error('Erreur modification virement externe:',e);alert('Impossible d’enregistrer les modifications.');}
+  catch(e){console.error('Erreur modification virement externe:',e);alert(e.error||'Impossible d’enregistrer les modifications.');}
 }
 
 function externalTransferActions(row){
@@ -2440,7 +2451,7 @@ function externalTransferActions(row){
 
   const deleteButton=`
     <button type="button" class="danger" onclick="deleteExternalTransfer(${id})">
-      Supprimer
+      ${row.source_independent_account_id?'Supprimer définitivement':'Supprimer'}
     </button>
   `;
 
@@ -2485,7 +2496,7 @@ function externalTransferActions(row){
 
   if(status==='processing'){
     return `
-      ${editButton}${pdfButton}
+      ${editButton}${pdfButton}${row.source_independent_account_id?deleteButton:''}
       <button
         class="primary"
         onclick="updateExternalTransferStatus(${id},'completed')"
@@ -2531,6 +2542,8 @@ function externalTransferActions(row){
       </span>
     `;
   }
+
+  if(row.source_independent_account_id)return `${editButton}${pdfButton}${deleteButton}`;
 
   return '—';
 }
@@ -2646,17 +2659,6 @@ function openExternalTransferCreate(){
             <div id="externalIssuerBankFormatFields" style="margin-top:10px"></div>
           </div>
 
-          <div id="externalIndependentIssuerFields" style="display:none;grid-column:1/-1;border:1px solid #e8c58c;border-radius:8px;padding:12px;background:#fffaf0">
-            <strong>Coordonnées de test de l’émetteur</strong>
-            <p class="small muted">Ces valeurs ne sont pas émises ou vérifiées par la banque sélectionnée et ne peuvent pas servir à un paiement.</p>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-              <label>Nom de l’émetteur (saisie manuelle)<input id="externalIndependentSenderName" maxlength="160"></label>
-              <label>SWIFT de test — non utilisable pour un paiement<input id="externalIndependentDemoSwift" readonly></label>
-              <label>IBAN de test — non utilisable pour un paiement<input id="externalIndependentDemoIban" readonly></label>
-              <label>RIB de test — non utilisable pour un paiement<input id="externalIndependentDemoRib" readonly></label>
-            </div>
-          </div>
-
           <div id="externalIssuerCustomization" style="grid-column:1/-1;border:1px solid #b9a7df;border-radius:8px;padding:12px;background:#f8f5ff">
             <h3 style="margin:0 0 10px">Personnalisation de la banque émettrice</h3>
 
@@ -2686,12 +2688,6 @@ function openExternalTransferCreate(){
                 <label>Nom d'expéditeur à afficher</label>
                 <input id="externalSenderDisplayName" placeholder="Nom personnalisé">
               </div>
-            </div>
-
-            <div style="margin-top:10px;padding:9px;background:#eee8fa;border-radius:6px">
-              <strong>RIB simulé de la banque émettrice — simulation uniquement</strong>
-              <div class="small">Il sera généré par le serveur lors de la création.</div>
-              <div class="small muted">Identifiant non bancaire, inutilisable pour effectuer un paiement. Le RIB réel du client reste séparé.</div>
             </div>
 
             <button type="button" onclick="saveExternalTransferProfile()" style="margin-top:10px">
@@ -2984,12 +2980,10 @@ function updateExternalSourceType(){
   const independentSelection=$('externalIndependentSourceSelection');
   const issuerCustomization=$('externalIssuerCustomization');
   const issuerCatalogPanel=$('externalIssuerCatalogPanel');
-  const independentIssuerFields=$('externalIndependentIssuerFields');
   if(clientSelection)clientSelection.style.display=isIndependent?'none':'';
   if(independentSelection)independentSelection.style.display=isIndependent?'':'none';
   if(issuerCustomization)issuerCustomization.style.display=isIndependent?'none':'';
   if(issuerCatalogPanel)issuerCatalogPanel.style.display=isIndependent?'':'none';
-  if(independentIssuerFields)independentIssuerFields.style.display=isIndependent?'':'none';
   if(!isIndependent){
     const currencySelect=$('externalCurrency');
     const selectedOption=currencySelect?.selectedOptions[0];
@@ -3091,10 +3085,6 @@ async function loadExternalIndependentAccounts(){
       if(!info)return;
       if(!account){
         info.textContent='Sélectionnez un compte indépendant pour afficher ses coordonnées enregistrées.';
-        $('externalIndependentSenderName').value='';
-        $('externalIndependentDemoSwift').value='';
-        $('externalIndependentDemoIban').value='';
-        $('externalIndependentDemoRib').value='';
         return;
       }
       syncIssuerBankCatalogFromSource(account.country,account.bank_name);
@@ -3119,13 +3109,7 @@ async function loadExternalIndependentAccounts(){
         'Adresse du titulaire : '+(account.holder_address||'—'),
         'Devise : '+(account.currency||'—'),
         'Solde : '+iaMoney(account.balance_cents,account.currency),
-        'SWIFT de test (non valide pour paiement) : '+(account.demo_swift||'—'),
-        'IBAN de test (non valide pour paiement) : '+(account.demo_iban||'—'),
-        'RIB de test (non valide pour paiement) : '+(account.demo_rib||'—')
       ].join(' · ');
-      $('externalIndependentDemoSwift').value=account.demo_swift||'';
-      $('externalIndependentDemoIban').value=account.demo_iban||'';
-      $('externalIndependentDemoRib').value=account.demo_rib||'';
     };
   }catch(error){
     console.error('Chargement des comptes indépendants impossible',error);
@@ -3277,11 +3261,9 @@ async function createExternalTransfer(){
       }
       const bankDetailsError=validateCatalogBankAccountFields('externalIssuerBankFormatFields');
       if(bankDetailsError){alert(bankDetailsError);return;}
-      independentIssuer={country:catalogCountry.country,bank:selectedBank,fields:collectCatalogBankAccountFields('externalIssuerBankFormatFields')};
-    }
-    if(sourceType==='independent'&&!$('externalIndependentSenderName').value.trim()){
-      alert('Saisissez le nom de l’émetteur.');
-      return;
+      const sourceAccount=externalIndependentAccountsCache.find(item=>String(item.id)===String(sourceIndependentAccountId));
+      if(!sourceAccount){alert('Le compte indépendant sélectionné est introuvable.');return;}
+      independentIssuer={country:catalogCountry.country,bank:selectedBank,fields:collectCatalogBankAccountFields('externalIssuerBankFormatFields'),holder:sourceAccount.holder};
     }
 
     if(sourceType==='client'&&(!$('externalIssuerCountry').value.trim() ||
@@ -3366,7 +3348,7 @@ async function createExternalTransfer(){
             issuerInstitutionNumber:independentIssuer.fields.institution_number||'',
             issuerAccountNumber:independentIssuer.fields.account_number||'',
             issuerLocalBic:independentIssuer.fields.local_bic||'',
-            senderDisplayName:$('externalIndependentSenderName').value.trim()
+            senderDisplayName:independentIssuer.holder||''
           }),
 
           beneficiaryName,
@@ -3625,7 +3607,7 @@ const iaMoney = (c,cur) => new Intl.NumberFormat('fr-FR',{style:'currency',curre
 const iaRequest = async (url, options={}) => {
  const r=await fetch(url,{credentials:'same-origin',headers:{'Content-Type':'application/json',...(options.headers||{})},...options});
  const data=await r.json().catch(()=>({}));
- if(!r.ok) throw new Error(data.error||('HTTP '+r.status));
+ if(!r.ok){const error=new Error(data.message||data.error||('HTTP '+r.status));error.code=data.error||'';throw error;}
  return data;
 };
 function catalogBankFormatFor(country,bankName){
@@ -3807,15 +3789,15 @@ function validateCatalogBankAccountFields(containerId){
  }
  return '';
 }
-const iaDemoCountryCodes={
+const iaCountryCodes={
  'Maroc':'MA','Cameroun':'CM','France':'FR','Émirats arabes unis':'AE',
  'Canada':'CA','États-Unis':'US','Israël':'IL','Royaume-Uni':'GB',
  'Îles Caïmans':'KY','Arabie saoudite':'SA','Qatar':'QA'
 };
-function iaDemoBankCoordinates(country,bank,reference='APERÇU'){
+function iaBankCoordinates(country,bank,reference='APERÇU'){
  const token=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
   .toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,20)||'BANQUE';
- const prefix=`DEMO-NONVALID-${iaDemoCountryCodes[country]||'XX'}-${token(bank)}`;
+ const prefix=`NONVALID-${iaCountryCodes[country]||'XX'}-${token(bank)}`;
  const ref=token(reference);
  return {
   swift:`${prefix}-SWIFT-${ref}`,
@@ -3873,10 +3855,12 @@ async function iaLoad(){
    <td>${iaMoney(a.balance_cents,a.currency)}</td><td>${a.status==='active'?'Actif':'Bloqué'}</td>
    <td style="white-space:nowrap">
     <button type="button" onclick="iaDetails(${a.id})">Détails</button>
+    <button type="button" onclick="iaEdit(${a.id})">Modifier</button>
     <button type="button" onclick="iaMove(${a.id},'credit')">Crédit</button>
     <button type="button" onclick="iaMove(${a.id},'debit')">Débit</button>
     <button type="button" onclick="iaStatus(${a.id},'${a.status==='active'?'blocked':'active'}')">${a.status==='active'?'Bloquer':'Réactiver'}</button>
     <button type="button" onclick="iaArchive(${a.id})">Archiver</button>
+    <button type="button" class="danger" onclick="iaDeletePermanently(${a.id})">Supprimer définitivement</button>
    </td></tr>`).join('')||'<tr><td colspan="6">Aucun compte.</td></tr>';
  }catch(e){$('iaMessage').textContent='Erreur de chargement : '+e.message;}
 }
@@ -3888,7 +3872,7 @@ async function iaDetails(id){
   const coordinateFormat=independentBankFieldsFor(a.country,a.bank_name);
   const storedBankDetails=independentBankDetailsFromAccount(a);
   const bankCoordinates=coordinateFormat?coordinateFormat.fields.map(field=>`<br>${esc(field.label)} : ${esc(storedBankDetails[field.key]||'—')}`).join(''):'<br>Règle de coordonnées non documentée pour cette banque.';
-  const legacyInternalRefs=[a.demo_swift,a.demo_iban,a.demo_rib].filter(Boolean);
+  const legacyInternalRefs=[a.swift,a.iban,a.rib].filter(Boolean);
   $('iaDetails').innerHTML=`<h3>${esc(a.holder)} — ${esc(a.reference)}</h3>
    <p>${esc(a.bank_name)} · ${esc(a.country)} · ${esc(a.currency)} · Solde : ${iaMoney(a.balance_cents,a.currency)}</p>
    <p><strong>Coordonnées du titulaire</strong><br>Email : ${esc(a.holder_email||'—')}<br>Téléphone : ${esc(a.holder_phone||'—')}<br>Adresse : ${esc(a.holder_address||'—')}</p>
@@ -3915,6 +3899,22 @@ async function iaArchive(id){
  if(!confirm('Archiver ce compte ? Son historique sera conservé.'))return;
  try{await iaRequest(`/api/admin/independent-accounts/${id}`,{method:'DELETE'});$('iaDetails').innerHTML='';await iaLoad();}
  catch(e){alert(e.message);}
+}
+async function iaDeletePermanently(id){
+ let account;
+ try{account=(await iaRequest('/api/admin/independent-accounts/'+Number(id))).account;}
+ catch(e){alert(e.message||'Impossible de charger ce compte.');return;}
+ if(!account)return;
+ if(!confirm(`Supprimer définitivement le compte ${account.reference||('#'+id)} ? Cette action est irréversible. La suppression sera refusée tant qu’un virement reste lié à ce compte.`))return;
+ try{
+  await iaRequest('/api/admin/independent-accounts/'+Number(id),{method:'DELETE'});
+  $('iaDetails').innerHTML='';
+  $('iaMessage').textContent='Compte supprimé définitivement.';
+  await iaLoad();
+ }catch(e){
+  if(e.code==='ACCOUNT_HAS_LINKED_TRANSFERS')alert(e.message||'Ce compte possède encore des virements. Traitez-les individuellement avant de supprimer le compte.');
+  else alert(e.message||'Impossible de supprimer définitivement ce compte.');
+ }
 }
 async function iaEdit(id){
  const d=await iaRequest('/api/admin/independent-accounts/'+id),a=d.account;
@@ -4391,7 +4391,7 @@ function closeModal(){
 
    <div>
     <label>Numéro de pièce</label>
-    <input id="cIdNumber" type="text" placeholder="Numéro simulé">
+    <input id="cIdNumber" type="text" placeholder="Numéro">
    </div>
 
    <div>
@@ -4987,8 +4987,7 @@ ${esc(user.bic || 'ISLDMAMC')}
     <h3>Pièce d'identité</h3>
 
     <p class="small muted">
-      Utiliser uniquement des informations simulées
-      pour cette simulation.
+      Utilisez uniquement des informations de test dans cet environnement.
     </p>
 
     <div class="formgrid">
@@ -6200,6 +6199,27 @@ const ISSUER_BANK_CATALOG_V1 = [
   ]}
 ];
 
+const EXTERNAL_BANK_LOGO_FILES={
+ "Attijariwafa bank":"attijariwafa-bank.png","BANK OF AFRICA":"bank-of-africa.png",
+ "Afriland First Bank":"afriland-first-bank.png","BICEC":"bicec.png",
+ "BNP Paribas":"bnp-paribas.png","Société Générale":"societe-generale.png",
+ "Emirates NBD":"emirates-nbd.png","First Abu Dhabi Bank":"first-abu-dhabi-bank.png",
+ "Royal Bank of Canada (RBC)":"rbc.png","Bank of Montreal (BMO)":"bmo.png",
+ "JPMorgan Chase":"jpmorgan-chase.png","Bank of America":"bank-of-america.png",
+ "Bank Leumi":"bank-leumi.png","Bank Hapoalim":"bank-hapoalim.png",
+ "HSBC UK":"hsbc-uk.png","Barclays":"barclays.png",
+ "Cayman National Bank":"cayman-national-bank.png","Butterfield Bank (Cayman)":"butterfield-cayman.png",
+ "Saudi National Bank":"saudi-national-bank.png","Al Rajhi Bank":"al-rajhi-bank.png",
+ "Qatar National Bank (QNB)":"qatar-national-bank.png","Commercial Bank of Qatar":"commercial-bank-qatar.png",
+};
+function externalBankLogoFilename(bankName){return EXTERNAL_BANK_LOGO_FILES[String(bankName||'').trim()]||'unavailable.png';}
+function externalBankLogoMonogram(bankName){
+ const value=String(bankName||'').trim().toUpperCase();
+ if(/ROYAL BANK OF CANADA|\bRBC\b/.test(value))return 'RBC';
+ if(/BANK OF MONTREAL|\bBMO\b/.test(value))return 'BMO';
+ return value.split(/\s+/).filter(Boolean).slice(0,2).map(word=>word[0]).join('')||'BANK';
+}
+
 function initIssuerBankCatalog(){
   const countrySelect=document.getElementById('externalIssuerCatalogCountry');
   const bankSelect=document.getElementById('externalIssuerCatalogBank');
@@ -6230,27 +6250,6 @@ function initIssuerBankCatalog(){
 
     $('externalIssuerCountry').value=country.country;
   };
-const EXTERNAL_BANK_LOGO_FILES={
- "Attijariwafa bank":"attijariwafa-bank.png","BANK OF AFRICA":"bank-of-africa.png",
- "Afriland First Bank":"afriland-first-bank.png","BICEC":"bicec.png",
- "BNP Paribas":"bnp-paribas.png","Société Générale":"societe-generale.png",
- "Emirates NBD":"emirates-nbd.png","First Abu Dhabi Bank":"first-abu-dhabi-bank.png",
- "Royal Bank of Canada (RBC)":"rbc.png","Bank of Montreal (BMO)":"bmo.png",
- "JPMorgan Chase":"jpmorgan-chase.png","Bank of America":"bank-of-america.png",
- "Bank Leumi":"bank-leumi.png","Bank Hapoalim":"bank-hapoalim.png",
- "HSBC UK":"hsbc-uk.png","Barclays":"barclays.png",
- "Cayman National Bank":"cayman-national-bank.png","Butterfield Bank (Cayman)":"butterfield-cayman.png",
- "Saudi National Bank":"saudi-national-bank.png","Al Rajhi Bank":"al-rajhi-bank.png",
- "Qatar National Bank (QNB)":"qatar-national-bank.png","Commercial Bank of Qatar":"commercial-bank-qatar.png",
-};
-function externalBankLogoFilename(bankName){return EXTERNAL_BANK_LOGO_FILES[String(bankName||'').trim()]||'unavailable.png';}
-function externalBankLogoMonogram(bankName){
- const value=String(bankName||'').trim().toUpperCase();
- if(/ROYAL BANK OF CANADA|\bRBC\b/.test(value))return 'RBC';
- if(/BANK OF MONTREAL|\bBMO\b/.test(value))return 'BMO';
- return value.split(/\s+/).filter(Boolean).slice(0,2).map(word=>word[0]).join('')||'BANK';
-}
-
 
   bankSelect.onchange=()=>{
     const country=ISSUER_BANK_CATALOG_V1.find(x=>x.country===countrySelect.value);
@@ -6284,10 +6283,6 @@ function externalBankLogoMonogram(bankName){
         account_number:source.bank_account_number,
         local_bic:source.bank_account_bic
       }:{},'externalIssuer');
-      const demo=iaDemoBankCoordinates(country.country,bank.name,source?.reference||'APERÇU');
-      $('externalIndependentDemoSwift').value=demo.swift;
-      $('externalIndependentDemoIban').value=demo.iban;
-      $('externalIndependentDemoRib').value=demo.rib;
     }
   };
 }
@@ -6296,11 +6291,6 @@ function syncIssuerBankCatalogFromSource(countryValue,bankValue){
   const countrySelect=document.getElementById('externalIssuerCatalogCountry');
   const bankSelect=document.getElementById('externalIssuerCatalogBank');
   if(!countrySelect||!bankSelect)return;
-  if($('externalSourceType')?.value==='independent'){
-    $('externalIndependentDemoSwift').value='';
-    $('externalIndependentDemoIban').value='';
-    $('externalIndependentDemoRib').value='';
-  }
   const normalized=String(countryValue||'').trim().toLowerCase();
   const country=ISSUER_BANK_CATALOG_V1.find(item=>item.country.toLowerCase()===normalized);
   if(!country){

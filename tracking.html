@@ -61,9 +61,6 @@ h2{font-size:19px;margin:28px 0 16px}
 <div class="item"><span class="label" id="sourceCountryLabel">Pays de la source</span><strong id="sourceCountry">—</strong></div>
 <div class="item"><span class="label" id="sourceAddressLabel">Adresse de la source</span><strong id="sourceAddress">—</strong></div>
 <div class="item"><span class="label" id="sourceLocalBicLabel">BIC de la banque locale</span><strong id="sourceLocalBic">—</strong></div>
-<div class="item"><span class="label" id="sourceDemoSwiftLabel">SWIFT de test — non utilisable pour un paiement</span><strong id="sourceDemoSwift">—</strong></div>
-<div class="item"><span class="label" id="sourceDemoIbanLabel">IBAN de test — non utilisable pour un paiement</span><strong id="sourceDemoIban">—</strong></div>
-<div class="item"><span class="label" id="sourceDemoRibLabel">RIB de test — non utilisable pour un paiement</span><strong id="sourceDemoRib">—</strong></div>
 </div>
 </section>
 </main>
@@ -87,7 +84,6 @@ sourceHolder:'Titulaire du compte source',sourceReference:'Référence interne',
 sourceBank:'Banque source',sourceCountry:'Pays de la source',sourceAddress:'Adresse de la source',
 sourceBankIdentity:'Banque émettrice',logoUnavailable:'Logo indisponible',
 sourceLocalBic:'BIC de la banque locale',
-sourceDemoSwift:'Référence interne du projet — pas un BIC bancaire',sourceDemoIban:'IBAN de test — non utilisable pour un paiement',sourceDemoRib:'RIB de test — non utilisable pour un paiement',
 unknown:'Non renseigné'
 },
 en:{
@@ -103,7 +99,6 @@ sourceHolder:'Source account holder',sourceReference:'Internal reference',
 sourceBank:'Source bank',sourceCountry:'Source country',sourceAddress:'Source address',
 sourceBankIdentity:'Issuing bank',logoUnavailable:'Logo unavailable',
 sourceLocalBic:'Local bank BIC',
-sourceDemoSwift:'Internal project reference — not a bank BIC',sourceDemoIban:'Test IBAN — not valid for payment',sourceDemoRib:'Test RIB — not valid for payment',
 unknown:'Not provided'
 },
 ar:{
@@ -119,7 +114,6 @@ sourceHolder:'صاحب الحساب المصدر',sourceReference:'المرجع 
 sourceBank:'بنك المصدر',sourceCountry:'بلد المصدر',sourceAddress:'عنوان المصدر',
 sourceBankIdentity:'البنك المُصدِر',logoUnavailable:'الشعار غير متاح',
 sourceLocalBic:'رمز BIC للبنك المحلي',
-sourceDemoSwift:'مرجع داخلي للمشروع — ليس رمز BIC مصرفيًا',sourceDemoIban:'IBAN للاختبار — غير صالح للدفع',sourceDemoRib:'RIB للاختبار — غير صالح للدفع',
 unknown:'غير محدد'
 }
 };
@@ -158,9 +152,6 @@ $('sourceBankIdentityLabel').textContent=t.sourceBankIdentity;
 $('sourceCountryLabel').textContent=t.sourceCountry;
 $('sourceAddressLabel').textContent=t.sourceAddress;
 $('sourceLocalBicLabel').textContent=t.sourceLocalBic;
-$('sourceDemoSwiftLabel').textContent=t.sourceDemoSwift;
-$('sourceDemoIbanLabel').textContent=t.sourceDemoIban;
-$('sourceDemoRibLabel').textContent=t.sourceDemoRib;
 }
 
 function localizeStatus(status,language){
@@ -276,9 +267,6 @@ displayValue('sourceReference',x.sourceReference);
 displayValue('sourceCountry',x.sourceCountry);
 displayValue('sourceAddress',x.sourceAddress);
 displayValue('sourceLocalBic',x.sourceLocalBic);
-displayValue('sourceDemoSwift',x.sourceDemoSwift);
-displayValue('sourceDemoIban',x.sourceDemoIban);
-displayValue('sourceDemoRib',x.sourceDemoRib);
 }
 
 }catch(e){
