@@ -5607,6 +5607,7 @@ const renderExternalTransferVerification=(req,res)=>{
     const origin=String(independentSource?transfer.source_independent_country:transfer.sender_bank_country||transfer.bank_origin_country||transfer.source_bank_country||'').trim().toLowerCase();
     const isDubai=['ae','uae','united arab emirates','emirats arabes unis','emirates'].includes(origin)||/dubai|dubaï|الإمارات/.test(origin);
     const issuerBank=String(independentSource?transfer.sender_bank_name||transfer.source_independent_bank_name:transfer.sender_bank_name||(isDubai?(lang==='ar'?'بنك دبي الإسلامي':'Dubai Islamic Bank (DIB)'):(lang==='ar'?'البنك الإسلامي للتنمية':lang==='en'?'Islamic Development Bank':'Banque Islamique de Développement')));
+    const issuerLogo=bankLogoDescriptor(issuerBank);
     const issuerCountry=String(independentSource?transfer.sender_bank_country||transfer.bank_origin_country||transfer.source_independent_country:transfer.sender_bank_country||transfer.bank_origin_country||transfer.source_bank_country||'—');
     const issuerAddress=String(independentSource?transfer.sender_bank_address||transfer.bank_origin_address||transfer.source_independent_bank_address:transfer.sender_bank_address||transfer.bank_origin_address||'—');
     const rawIssuerBic=String(transfer.sender_bank_bic||'').trim().toUpperCase();
@@ -5692,6 +5693,21 @@ const renderExternalTransferVerification=(req,res)=>{
             margin-bottom:10px;
           }
 
+          .header .logo-fallback{
+            width:110px;
+            height:75px;
+            margin:0 auto 10px;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            border:1px solid #cbd8d3;
+            border-radius:8px;
+            background:#f4f7f6;
+            color:#52655e;
+            font-size:24px;
+            font-weight:700;
+          }
+
           h1{
             color:#073d34;
             margin:5px 0;
@@ -5769,10 +5785,10 @@ const renderExternalTransferVerification=(req,res)=>{
         <div class="card">
 
           <div class="header">
-            <img
-              src="/IMG_4145.jpeg"
-              alt="Banque Islamique de Développement"
-            >
+            ${issuerLogo.logoUrl
+              ? `<img src="${esc(issuerLogo.logoUrl)}" alt="${esc(issuerBank)}">`
+              : `<div class="logo-fallback">${esc(issuerLogo.monogram)}</div>`
+            }
 
             <h1>${esc(issuerBank)}</h1>
 
@@ -5918,6 +5934,8 @@ const renderExternalTransferVerification=(req,res)=>{
               <div class="label">${lang==='en'?'Amount':lang==='ar'?'المبلغ':'Montant'}</div>
               <div class="value">${esc(amount)}</div>
             </div>
+
+
 
             <div class="field">
               <div class="label">${lang==='en'?'Notification method':lang==='ar'?'طريقة الإشعار':'Mode de notification'}</div>
