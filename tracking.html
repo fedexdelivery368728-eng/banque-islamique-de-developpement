@@ -47,7 +47,7 @@ h2{font-size:19px;margin:28px 0 16px}
 <div class="details">
 <div class="item"><span class="label" id="senderLabel">Expéditeur</span><strong id="sender">—</strong></div>
 <div class="item"><span class="label" id="beneficiaryLabel">Bénéficiaire</span><strong id="beneficiary">—</strong></div>
-<div class="item"><span class="label" id="bankLabel">Banque bénéficiaire</span><div class="bankIdentity"><img id="beneficiaryBankLogo" alt="" hidden><span class="bankIdentityFallback" id="beneficiaryBankLogoFallback" hidden></span><strong id="bank">—</strong></div></div>
+<div class="item"><span class="label" id="bankLabel">Banque bénéficiaire</span><strong id="bank">—</strong></div>
 <div class="item" id="sourceBankIdentityItem" hidden><span class="label" id="sourceBankIdentityLabel">Banque émettrice</span><div class="bankIdentity"><img id="sourceBankLogo" alt="" hidden><span class="bankIdentityFallback" id="sourceBankLogoFallback" hidden></span><strong id="sourceBankIdentityName">—</strong></div></div>
 <div class="item"><span class="label" id="countryLabel">Pays du bénéficiaire</span><strong id="country">—</strong></div>
 <div class="item"><span class="label" id="amountLabel">Montant</span><strong id="amount">—</strong></div>
@@ -252,7 +252,7 @@ $('message').textContent=d.paused?t.paused:d.progress>=85&&!d.released85?t.waiti
 const x=d.details||{};
 displayValue('sender',x.senderName);
 displayValue('beneficiary',x.beneficiaryName);
-showBankIdentity('beneficiaryBank',x.beneficiaryBank,x.beneficiaryBankLogo);
+displayValue('bank',x.beneficiaryBank);
 displayValue('country',x.beneficiaryCountry);
 $('amount').textContent=formatAmount(x.amountCents,x.currency,lang);
 displayValue('date',formatDate(x.createdAt,lang));

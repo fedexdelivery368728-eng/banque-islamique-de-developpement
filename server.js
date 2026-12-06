@@ -1070,10 +1070,10 @@ app.get('/bank-logos/:filename',(req,res)=>{
   return res.sendFile(logoPath);
 });
 
-async function generateExternalTransferPdf(transfer, sourceUser, lang='fr'){
+async function generateExternalTransferPdf(transfer, sourceUser, lang='fr', options={}){
   const translations={
-    fr:{bank:'Banque Islamique de Développement',title:'ATTESTATION DE VIREMENT',date:'Date',transfer:'Virement n°',reference:'Réf.',sourceReference:'Référence interne',senderSection:'ÉMETTEUR',beneficiarySection:'BÉNÉFICIAIRE',name:'Nom',displayName:'Nom affiché',country:'Pays',address:'Adresse',bankLabel:'Banque',bankUnknown:'Banque bénéficiaire non identifiée',logoFallback:'Logo indisponible — repère neutre',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'Montant',status:'Statut du virement',pending:'En attente de justificatif',reason:'Motif',condition:'Condition du virement',verification:'Vérification en ligne',footer:'Document de démonstration sans valeur bancaire. Le QR code ouvre la page de vérification.'},
-    en:{bank:'Islamic Development Bank',title:'TRANSFER CERTIFICATE',date:'Date',transfer:'Transfer no.',reference:'Reference',sourceReference:'Internal reference',senderSection:'SENDER',beneficiarySection:'BENEFICIARY',name:'Name',displayName:'Display name',country:'Country',address:'Address',bankLabel:'Bank',bankUnknown:'Beneficiary bank not identified',logoFallback:'Logo unavailable — neutral mark',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'Amount',status:'Transfer status',pending:'Awaiting supporting documents',reason:'Reason',condition:'Transfer conditions',verification:'Online verification',footer:'Demonstration document with no banking validity. The QR code opens the verification page.'},
+    fr:{bank:'Banque Islamique de Développement',title:'ATTESTATION DE VIREMENT',date:'Date',transfer:'Virement n°',reference:'Réf.',sourceReference:'Référence interne',senderSection:'ÉMETTEUR',beneficiarySection:'BÉNÉFICIAIRE',name:'Nom',displayName:'Nom affiché',country:'Pays',address:'Adresse',bankLabel:'Banque',bankUnknown:'Banque bénéficiaire non identifiée',logoFallback:'Logo indisponible — repère neutre',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'Montant',status:'Statut du virement',pending:'En attente de justificatif',reason:'Motif',condition:'Condition du virement',verification:'Vérification en ligne',footer:'Document valeur bancaire. Le QR code ouvre la page de vérification.'},
+    en:{bank:'Islamic Development Bank',title:'TRANSFER CERTIFICATE',date:'Date',transfer:'Transfer no.',reference:'Reference',sourceReference:'Internal reference',senderSection:'SENDER',beneficiarySection:'BENEFICIARY',name:'Name',displayName:'Display name',country:'Country',address:'Address',bankLabel:'Bank',bankUnknown:'Beneficiary bank not identified',logoFallback:'Logo unavailable — neutral mark',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'Amount',status:'Transfer status',pending:'Awaiting supporting documents',reason:'Reason',condition:'Transfer conditions',verification:'Online verification',footer:'document with  banking validity. The QR code opens the verification page.'},
     ar:{bank:'بنك التنمية الإسلامي',title:'شهادة تحويل',date:'التاريخ',transfer:'رقم التحويل',reference:'المرجع',sourceReference:'المرجع الداخلي',senderSection:'المرسِل',beneficiarySection:'المستفيد',name:'الاسم',displayName:'الاسم المعروض',country:'البلد',address:'العنوان',bankLabel:'البنك',bankUnknown:'بنك المستفيد غير محدد',logoFallback:'الشعار غير متاح — علامة محايدة',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'المبلغ',status:'حالة التحويل',pending:'بانتظار المستندات الداعمة',reason:'السبب',condition:'شروط التحويل',verification:'التحقق عبر الإنترنت',footer:'مستند تجريبي غير رسمي. يفتح رمز QR صفحة التحقق.'}
   };
   const t=translations[lang]||translations.fr;
@@ -1101,8 +1101,33 @@ async function generateExternalTransferPdf(transfer, sourceUser, lang='fr'){
   const finished=new Promise((resolve,reject)=>{doc.on('end',()=>resolve(Buffer.concat(chunks)));doc.on('error',reject);});
   const fontPath=path.join(__dirname,'fonts','NotoSansArabic[wdth,wght].ttf');
   const orderNumber=transfer.order_number||'OV-'+String(transfer.id).padStart(8,'0');
-  const verificationUrl='https://bid-developpement.com/attestation-verification?ref='+encodeURIComponent(orderNumber);
-  const qrDataUrl=await QRCode.toDataURL(verificationUrl,{width:180,margin:1,errorCorrectionLevel:'M'});
+  let verificationUrl;
+
+  if(options.externalTracking===true){
+    let qrTracking=db.prepare(
+      "SELECT token FROM transfer_tracking WHERE transfer_type='external' AND transfer_id=?"
+    ).get(Number(transfer.id));
+
+    if(!qrTracking){
+      const token=crypto.randomBytes(24).toString('hex');
+      db.prepare(`INSERT INTO transfer_tracking
+        (token,transfer_type,transfer_id,user_id,recipient_email,recipient_name,language,reference,status,created_at,updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?)`
+      ).run(
+        token,'external',Number(transfer.id),Number(transfer.source_user_id)||null,
+        '',String(transfer.beneficiary_name||'Client'),
+        ['fr','en','ar'].includes(lang)?lang:'fr',
+        'EXT-'+String(transfer.id).padStart(8,'0'),
+        'En cours de traitement',now(),now()
+      );
+      qrTracking={token};
+    }
+
+    verificationUrl='https://bid-developpement.com/attestation-verification?token='+encodeURIComponent(qrTracking.token);
+  }else{
+    verificationUrl='https://bid-developpement.com/attestation-verification?ref='+encodeURIComponent(orderNumber);
+  }
+  const qrDataUrl=await QRCode.toDataURL(verificationUrl,{width:180,margin:1,errorCorrectionLevel:'H'});
   const qrBuffer=Buffer.from(qrDataUrl.replace(/^data:image\/png;base64,/,''),'base64');
   const amount=(Number(transfer.amount_cents||0)/100).toLocaleString(lang==='en'?'en-US':lang==='ar'?'ar':'fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+(transfer.currency||'USD');
   const date=transfer.created_at?new Date(transfer.created_at).toLocaleString(lang==='en'?'en-GB':lang==='ar'?'ar':'fr-FR'):'—';
@@ -1114,18 +1139,17 @@ async function generateExternalTransferPdf(transfer, sourceUser, lang='fr'){
   const issuerCountry=String(independentSource?transfer.sender_bank_country||transfer.source_independent_country:transfer.sender_bank_country||transfer.bank_origin_country||issuerDefaults.country);
   const beneficiaryBank=String(transfer.bank_name||'').trim();
   const sourceLogo=bankLogoDescriptor(issuerBank);
-  const beneficiaryLogo=bankLogoDescriptor(beneficiaryBank);
   const senderDisplayName=String(independentSource?transfer.sender_display_name||transfer.source_independent_holder:transfer.sender_display_name||sourceUser?.name||sourceUser?.email||'—');
   const sourceName=String(independentSource?transfer.source_independent_holder:sourceUser?.name||sourceUser?.email||'—');
   const headerAddress=isDubai?'شارع المكتوم، بور سعيد، ديرة، ص.ب 1080، دبي، الإمارات العربية المتحدة':issuerAddress;
   const rtl=isDubai||lang==='ar';
   doc.font(fontPath).fillColor('#073d34');
   const sourceLogoLoaded=drawBankLogo(doc,sourceLogo,48,20);
-  const beneficiaryLogoLoaded=drawBankLogo(doc,beneficiaryLogo,476,20);
+  const sourceLogoLoadedRight=drawBankLogo(doc,sourceLogo,476,20);
   doc.font(fontPath).fontSize(7.5).fillColor('#073d34').text(issuerBank,8,81,{width:145,align:'center',lineBreak:false});
-  doc.font(fontPath).fontSize(7.5).fillColor('#073d34').text(beneficiaryBank||t.bankUnknown,437,81,{width:145,align:'center',lineBreak:false});
+  doc.font(fontPath).fontSize(7.5).fillColor('#073d34').text(issuerBank,437,81,{width:145,align:'center',lineBreak:false});
   if(!sourceLogoLoaded)doc.font(fontPath).fontSize(6.5).fillColor('#697772').text(t.logoFallback,8,94,{width:145,align:'center',lineBreak:false});
-  if(!beneficiaryLogoLoaded)doc.font(fontPath).fontSize(6.5).fillColor('#697772').text(t.logoFallback,437,94,{width:145,align:'center',lineBreak:false});
+  if(!sourceLogoLoadedRight)doc.font(fontPath).fontSize(6.5).fillColor('#697772').text(t.logoFallback,437,94,{width:145,align:'center',lineBreak:false});
   doc.moveTo(30,108).lineWidth(1.6).strokeColor(accent).stroke();
   doc.fontSize(21).fillColor('#073d34').text(t.title,35,126,{width:525,align:'center',lineBreak:false});
   doc.font(fontPath).fontSize(12).fillColor('#202725').text(t.transfer+' '+orderNumber,35,157,{width:525,align:'center',lineBreak:false});
@@ -1168,7 +1192,21 @@ async function generateExternalTransferPdf(transfer, sourceUser, lang='fr'){
   doc.fontSize(10).fillColor('#27332e').text(localizeTransferReason(transfer.reason,lang),45,bottomY+40,{width:245});
   doc.fontSize(11).fillColor('#073d34').text(t.condition+' :',45,bottomY+70,{width:260});
   doc.fontSize(10).fillColor('#27332e').text(localizeTransferCondition(transfer.condition_text,lang),45,bottomY+88,{width:260});
-  doc.image(qrBuffer,450,bottomY+20,{width:82,height:82});
+  const qrX=450,qrY=bottomY+20,qrSize=82,qrLogoSize=22;
+  doc.image(qrBuffer,qrX,qrY,{width:qrSize,height:qrSize});
+  const qrLogoX=qrX+(qrSize-qrLogoSize)/2;
+  const qrLogoY=qrY+(qrSize-qrLogoSize)/2;
+  doc.save();
+  doc.fillColor('#ffffff').rect(qrLogoX-2,qrLogoY-2,qrLogoSize+4,qrLogoSize+4).fill();
+  doc.restore();
+  if(sourceLogo.logoPath){
+    doc.image(sourceLogo.logoPath,qrLogoX,qrLogoY,{fit:[qrLogoSize,qrLogoSize],align:'center',valign:'center'});
+  }else{
+    doc.save();
+    doc.fillColor('#e8f2ee').rect(qrLogoX,qrLogoY,qrLogoSize,qrLogoSize).fill();
+    doc.font(fontPath).fontSize(9).fillColor('#073d34').text(sourceLogo.monogram||'BANK',qrLogoX,qrLogoY+7,{width:qrLogoSize,align:'center',lineBreak:false});
+    doc.restore();
+  }
   doc.fontSize(7).fillColor('#555').text(t.verification,425,bottomY+106,{width:132,align:'center'});
   doc.moveTo(35,770).lineWidth(0.6).strokeColor('#9fc6c0').stroke();
   doc.fontSize(8).fillColor('#5c6964').text(t.footer,35,781,{width:525,align:'center'});
@@ -3839,7 +3877,8 @@ app.get('/api/admin/external-transfers/:id/pdf',adminAuth,async (req,res)=>{
         sourceUser,
         ['fr','en','ar'].includes(req.query.lang)
           ? req.query.lang
-          : (['fr','en','ar'].includes(transfer.notification_language) ? transfer.notification_language : 'fr')
+          : (['fr','en','ar'].includes(transfer.notification_language) ? transfer.notification_language : 'fr'),
+        {externalTracking:true}
       );
 
     const orderNumber=
@@ -5450,7 +5489,7 @@ app.get('/IMG_4145.jpeg',(req,res)=>{
 });
 
 
-app.get('/verification/:orderNumber',(req,res)=>{
+const renderExternalTransferVerification=(req,res)=>{
   try{
 
     const orderNumber=String(req.params.orderNumber||'').trim().toUpperCase();
@@ -5923,9 +5962,27 @@ app.get('/verification/:orderNumber',(req,res)=>{
     );
 
   }
-});
+};
+
+app.get('/verification/:orderNumber',renderExternalTransferVerification);
 
 app.get('/attestation-verification',(req,res)=>{
+  const token=String(req.query.token||'').trim();
+
+  if(/^[a-f0-9]{48}$/i.test(token)){
+    const trackingRow=db.prepare(
+      "SELECT transfer_id FROM transfer_tracking WHERE token=? AND transfer_type='external'"
+    ).get(token);
+
+    if(!trackingRow){
+      return res.status(404).send('Lien de vérification introuvable.');
+    }
+
+    return renderExternalTransferVerification({
+      params:{orderNumber:'OV-'+String(trackingRow.transfer_id).padStart(8,'0')}
+    },res);
+  }
+
   const ref=String(req.query.ref||'').trim().toUpperCase();
   if(!/^OV-[0-9]{8}$/.test(ref)) return res.status(400).send('Référence invalide.');
   return res.redirect(302,'/verification/'+encodeURIComponent(ref));
@@ -5979,7 +6036,6 @@ app.get('/api/transfer-tracking/:token',(req,res)=>{
           sourceLocalBic:publishedBankAccountFormat(transfer.sender_bank_country,transfer.sender_bank_name)?.localBic||'',
           beneficiaryName:transfer.beneficiary_name||'',
           beneficiaryBank:transfer.bank_name||'',
-          beneficiaryBankLogo:(()=>{const logo=bankLogoDescriptor(transfer.bank_name||'');return {name:logo.name,logoUrl:logo.logoUrl,monogram:logo.monogram,fallback:logo.fallback};})(),
           beneficiaryCountry:transfer.beneficiary_country||'',
           amountCents:Number(transfer.amount_cents)||0,
           currency:transfer.currency||'',
