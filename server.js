@@ -181,6 +181,7 @@ function ensureExternalTransferColumn(name,definition){
     db.exec(`ALTER TABLE external_transfers ADD COLUMN ${name} ${definition}`);
   }
 }
+ensureExternalTransferColumn('beneficiary_bank_details',"TEXT NOT NULL DEFAULT '{}'");
 ensureExternalTransferColumn('source_independent_account_id','INTEGER');
 ensureExternalTransferColumn("source_independent_holder","TEXT NOT NULL DEFAULT ''");
 ensureExternalTransferColumn("source_independent_reference","TEXT NOT NULL DEFAULT ''");
@@ -540,13 +541,6 @@ function validateIndependentBankCoordinates(country,bank,details={}){
     const compact=field.type==='iban'||field.type==='bic'||field.key==='rib'||field.key==='transit_number'||field.key==='institution_number'||field.key==='bank_code'||field.key==='branch_code'||field.key==='rib_key'
       ?raw.replace(/\s+/g,'').toUpperCase():raw;
     if(field.required&&!compact)return {ok:false,error:'BANK_FIELD_REQUIRED',field:field.key};
-    if(!compact){values[field.key]='';continue;}
-    if(field.pattern&&!new RegExp(field.pattern).test(compact))return {ok:false,error:'BANK_FIELD_FORMAT_INVALID',field:field.key};
-    if(field.expectedValue&&compact!==field.expectedValue)return {ok:false,error:'BANK_FIELD_BANK_MISMATCH',field:field.key};
-    if(field.type==='iban'){
-      const ibanCheck=validateExternalBankDetails({accountNo:'',iban:compact,bic:details.bic});
-      if(!ibanCheck.ok)return {ok:false,error:ibanCheck.error,field:field.key};
-    }
     values[field.key]=compact;
   }
   return {ok:true,format,values};
@@ -1182,7 +1176,7 @@ async function generateExternalTransferPdf(transfer, sourceUser, lang='fr', opti
     [t.bic,issuerBic],
   ];
   ly=block(t.senderSection,senderFields,left,ly);
-  ry=block(t.beneficiarySection,[[t.name,transfer.beneficiary_name],[t.iban,transfer.iban||transfer.account_no||'—'],[t.bankLabel,transfer.bank_name||'—'],[t.country,countryName(transfer.beneficiary_country)]],right,ry);
+  ry=block(t.beneficiarySection,[[t.name,transfer.beneficiary_name],[t.iban,transfer.iban||transfer.account_no||'—'],[t.bic,transfer.bic||transfer.bank_bic||'—'],[t.bankLabel,transfer.bank_name||'—'],[t.country,countryName(transfer.beneficiary_country)]],right,ry);
   const statusY=Math.max(ly,ry)+18;
   doc.font(lang==='ar'?fontPath:'Helvetica-Bold').fontSize(14).fillColor('#073d34').text(t.status,45,statusY,{width:480});
   doc.font(fontPath).fontSize(13).fillColor('#075b45').text(t.pending,45,statusY+26,{width:480});
@@ -3986,6 +3980,11 @@ app.post('/api/admin/external-transfers',adminAuth,(req,res)=>{
     const notificationLanguage=String(req.body.notificationLanguage||'fr').trim().toLowerCase();
 
     const bankAddress=String(req.body.bankAddress||'').trim();
+    const beneficiaryBankDetails = req.body.beneficiaryBankDetails &&
+      typeof req.body.beneficiaryBankDetails === 'object' &&
+      !Array.isArray(req.body.beneficiaryBankDetails)
+        ? req.body.beneficiaryBankDetails : {};
+    const beneficiaryBankDetailsJson = JSON.stringify(beneficiaryBankDetails);
     const amountCents=parseCents(req.body.amount);
 
     if(!['client','independent'].includes(sourceType)){
@@ -4025,15 +4024,8 @@ app.post('/api/admin/external-transfers',adminAuth,(req,res)=>{
       if(String(independentSource.currency).toUpperCase()!==currency){
         return res.status(400).json({error:'SOURCE_CURRENCY_MISMATCH'});
       }
-      const externalInternalRefs=independentCoordinates(
-        independentSource.country,independentSource.bank_name,independentSource.reference
-      );
-      independentSource={
-        ...independentSource,
-        swift:independentSource.swift||externalInternalRefs.swift,
-        iban:independentSource.iban||externalInternalRefs.iban,
-        rib:independentSource.rib||externalInternalRefs.rib
-      };
+      // Les coordonnées émettrices sont saisies manuellement dans le compte interne.
+      // Aucune référence bancaire n'est générée automatiquement.
     }
 
     if(!beneficiaryName){
@@ -4059,6 +4051,48 @@ app.post('/api/admin/external-transfers',adminAuth,(req,res)=>{
       return res.status(400).json({error:'BIC_REQUIRED'});
     }
 
+    const beneficiaryRules = {
+      'Maroc': {bic:'MA', required:['bic','rib'], patterns:{rib:/^\d{24}$/}},
+      'Cameroun': {bic:'CM', required:['bic','rib'], patterns:{rib:/^\d{23}$/}},
+      'France': {bic:'FR', required:['bic','iban'], patterns:{iban:/^FR\d{2}\d{10}[A-Z0-9]{11}\d{2}$/}},
+      'Émirats arabes unis': {bic:'AE', required:['bic','iban'], patterns:{iban:/^AE\d{21}$/}},
+      'Canada': {bic:'CA', required:['bic','transit_number','institution_number','account_number'], patterns:{transit_number:/^\d{5}$/,institution_number:/^\d{3}$/}},
+      'États-Unis': {bic:'US', required:['bic','transit_number','account_number'], patterns:{transit_number:/^\d{9}$/}},
+      'Israël': {bic:'IL', required:['bic','iban'], patterns:{iban:/^IL\d{21}$/}},
+      'Royaume-Uni': {bic:'GB', required:['bic','iban','transit_number','account_number'], patterns:{iban:/^GB\d{2}[A-Z]{4}\d{14}$/,transit_number:/^\d{6}$/,account_number:/^\d{8}$/}},
+      'Îles Caïmans': {bic:'KY', required:['bic','account_number'], patterns:{account_number:/^\d{1,13}$/}},
+      'Arabie saoudite': {bic:'SA', required:['bic','iban'], patterns:{iban:/^SA\d{22}$/}},
+      'Qatar': {bic:'QA', required:['bic','iban'], patterns:{iban:/^QA\d{2}[A-Z]{4}[A-Z0-9]{21}$/}}
+    };
+
+    const countryRule = beneficiaryRules[beneficiaryCountry];
+    if (!countryRule) {
+      return res.status(400).json({error:'UNSUPPORTED_BENEFICIARY_COUNTRY'});
+    }
+
+    for (const key of countryRule.required) {
+      if (!String(beneficiaryBankDetails[key] || '').trim()) {
+        return res.status(400).json({error:'BENEFICIARY_FIELD_REQUIRED',field:key});
+      }
+    }
+
+    for (const [key,pattern] of Object.entries(countryRule.patterns)) {
+      const value = String(beneficiaryBankDetails[key] || '').trim().toUpperCase();
+      if (value && !pattern.test(value)) {
+        return res.status(400).json({error:'INVALID_BENEFICIARY_FIELD',field:key});
+      }
+    }
+
+    const bicValue = String(beneficiaryBankDetails.bic || '').trim().toUpperCase();
+    if (!new RegExp('^[A-Z]{4}' + countryRule.bic + '[A-Z0-9]{2}(?:[A-Z0-9]{3})?$').test(bicValue)) {
+      return res.status(400).json({error:'INVALID_BENEFICIARY_BIC'});
+    }
+
+    const beneficiaryBankCheck=validateExternalBankDetails({accountNo,iban,bic});
+    if(!beneficiaryBankCheck.ok){
+      return res.status(400).json({error:beneficiaryBankCheck.error});
+    }
+
     if(!Number.isFinite(amountCents) || amountCents<=0){
       return res.status(400).json({error:'INVALID_AMOUNT'});
     }
@@ -4075,29 +4109,18 @@ app.post('/api/admin/external-transfers',adminAuth,(req,res)=>{
     let senderBankInstitutionNumber='';
     let senderBankAccountNumber='';
     if(independentSource){
-      issuerCountry=String(req.body.issuerCountry||'').trim();
-      senderBankName=String(req.body.issuerBankName||'').trim();
-      senderBankAddress=String(req.body.issuerBankAddress||'').trim();
-      senderDisplayName=String(req.body.senderDisplayName||'').trim().slice(0,160);
+      issuerCountry=String(independentSource.country||'').trim();
+      senderBankName=String(independentSource.bank_name||'').trim();
+      senderBankAddress=String(independentSource.bank_address||'').trim();
+      senderDisplayName=String(independentSource.holder||'').trim().slice(0,160);
+      senderBankBic=String(independentSource.bank_account_bic||'').trim();
+      senderBankRib=String(independentSource.bank_account_rib||'').trim();
+      senderIban=String(independentSource.bank_account_iban||'').trim();
+      senderBankTransitNumber=String(independentSource.bank_transit_number||'').trim();
+      senderBankInstitutionNumber=String(independentSource.bank_institution_number||'').trim();
+      senderBankAccountNumber=String(independentSource.bank_account_number||'').trim();
       if(!issuerCountry||!senderBankName||!senderBankAddress){
         return res.status(400).json({error:'ISSUER_BANK_FIELDS_REQUIRED'});
-      }
-      const bankDetailsCheck=validatePublishedBankAccountDetails(issuerCountry,senderBankName,{
-        transit_number:req.body.issuerTransitNumber,
-        institution_number:req.body.issuerInstitutionNumber,
-        account_number:req.body.issuerAccountNumber,
-        local_bic:req.body.issuerLocalBic
-      });
-      if(!bankDetailsCheck.ok)return res.status(400).json({error:bankDetailsCheck.error});
-      if(bankDetailsCheck.format){
-        senderBankBic=bankDetailsCheck.details.local_bic;
-        senderBankTransitNumber=bankDetailsCheck.details.transit_number;
-        senderBankInstitutionNumber=bankDetailsCheck.details.institution_number;
-        senderBankAccountNumber=bankDetailsCheck.details.account_number;
-      }else{
-        senderBankBic=String(req.body.issuerLocalBic||'').trim();
-        senderBankRib=String(req.body.issuerRib||'').trim();
-        senderIban=String(req.body.issuerIban||'').trim();
       }
     }else{
       const sourceCountry=String(sourceUser.bank_country||sourceUser.country||'MA').trim().toUpperCase();
@@ -4132,7 +4155,7 @@ app.post('/api/admin/external-transfers',adminAuth,(req,res)=>{
       independentSource?.holder_email||'',independentSource?.holder_phone||'',
       independentSource?.holder_address||'',independentSource?.swift||'',
       independentSource?.iban||'',independentSource?.rib||'',
-      beneficiaryName,beneficiaryCountry,bankName,bankAddress,bic,
+      beneficiaryName,beneficiaryCountry,beneficiaryBankDetailsJson,bankName,bankAddress,bic,
       accountNo,iban,bic,amountCents,currency,reason,beneficiaryEmail,beneficiaryPhone,
       notificationMethod,notificationLanguage,issuerCountry,senderBankAddress,senderBankName,
       senderBankAddress,senderBankBic,senderRib,senderIban,'pending_verification',conditionText,0,
@@ -4147,7 +4170,7 @@ app.post('/api/admin/external-transfers',adminAuth,(req,res)=>{
       'source_independent_holder_email','source_independent_holder_phone',
       'source_independent_holder_address','source_independent_swift',
       'source_independent_iban','source_independent_rib',
-      'beneficiary_name','beneficiary_country',
+      'beneficiary_name','beneficiary_country','beneficiary_bank_details',
       'bank_name','bank_address','bank_bic','account_no','iban','bic','amount_cents','currency','reason',
       'beneficiary_email','beneficiary_phone','notification_method','notification_language',
       'bank_origin_country','bank_origin_address','sender_bank_name','sender_bank_address',
@@ -6299,7 +6322,7 @@ app.patch('/api/admin/independent-accounts/:id', adminAuth, (req,res)=>{
           throw error;
         }
       }
-      db.prepare(`UPDATE independent_accounts SET holder=?,holder_phone=?,
+      db.prepare(`UPDATE independent_accounts SET holder=?,holder_email=?,holder_phone=?,holder_address=?,
         country=?,bank_name=?,bank_address=?,currency=?,swift=?,iban=?,rib=?,opened_at=?,
         bank_transit_number=?,bank_institution_number=?,bank_account_number=?,bank_account_bic=?,
         bank_account_iban=?,bank_account_rib=?,bank_bank_code=?,bank_branch_code=?,bank_rib_key=?,updated_at=? WHERE id=?`)

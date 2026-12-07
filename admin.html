@@ -2714,10 +2714,10 @@ function openExternalTransferCreate(){
               Pays du bénéficiaire
             </label>
 
-            <input
-              id="externalBeneficiaryCountry"
-              placeholder="Ex. Cameroun"
-            >
+            <select id="externalBeneficiaryCountry">
+              <option value="">Sélectionner le pays du bénéficiaire</option>
+              ${Object.keys(INDEPENDENT_BANK_FIELD_RULES_V1).map(country => `<option value="${esc(country)}">${esc(country)}</option>`).join('')}
+            </select>
 
           </div>
 
@@ -2747,43 +2747,10 @@ function openExternalTransferCreate(){
 
           </div>
 
-          <div>
-
-            <label>
-              Numéro de compte
-            </label>
-
-            <input
-              id="externalAccountNo"
-              placeholder="Numéro de compte"
-            >
-
-          </div>
-
-          <div>
-
-            <label>
-              IBAN
-            </label>
-
-            <input
-              id="externalIban"
-              placeholder="IBAN si applicable"
-            >
-
-          </div>
-
-          <div>
-
-            <label>
-              BIC / SWIFT de la banque bénéficiaire
-            </label>
-
-            <input
-              id="externalBic"
-              placeholder="BIC ou SWIFT"
-            >
-
+          <div style="grid-column:1/-1">
+            <div id="externalBeneficiaryBankFields">
+              <p class="small muted">Sélectionnez d'abord le pays du bénéficiaire pour afficher les coordonnées bancaires requises.</p>
+            </div>
           </div>
 
           <div>
@@ -2951,6 +2918,19 @@ function openExternalTransferCreate(){
   loadExternalTransferProfiles();
   initIssuerBankCatalog();
   $('externalSourceType').onchange=updateExternalSourceType;
+
+  const beneficiaryCountrySelect = $('externalBeneficiaryCountry');
+  const beneficiaryBankInput = $('externalBankName');
+
+  beneficiaryCountrySelect.onchange = () => {
+    externalBeneficiaryBankFields(beneficiaryCountrySelect.value, beneficiaryBankInput.value);
+  };
+
+  beneficiaryBankInput.addEventListener('change', () => {
+    const previous = collectExternalBeneficiaryBankDetails();
+    externalBeneficiaryBankFields(beneficiaryCountrySelect.value, beneficiaryBankInput.value, previous);
+  });
+
   updateExternalSourceType();
 
 }
@@ -2980,25 +2960,28 @@ function updateExternalSourceType(){
   const independentSelection=$('externalIndependentSourceSelection');
   const issuerCustomization=$('externalIssuerCustomization');
   const issuerCatalogPanel=$('externalIssuerCatalogPanel');
+
   if(clientSelection)clientSelection.style.display=isIndependent?'none':'';
   if(independentSelection)independentSelection.style.display=isIndependent?'':'none';
   if(issuerCustomization)issuerCustomization.style.display=isIndependent?'none':'';
-  if(issuerCatalogPanel)issuerCatalogPanel.style.display=isIndependent?'':'none';
+  if(issuerCatalogPanel)issuerCatalogPanel.style.display='none';
+
   if(!isIndependent){
     const currencySelect=$('externalCurrency');
     const selectedOption=currencySelect?.selectedOptions[0];
     if(selectedOption?.dataset.independentCurrency==='true')currencySelect.value='USD';
     currencySelect?.querySelectorAll('option[data-independent-currency="true"]').forEach(option=>option.remove());
   }
+
   const info=$('externalSourceAccountInfo');
   if(info)info.textContent=isIndependent
-    ? 'Sélectionnez un compte indépendant pour afficher ses coordonnées enregistrées.'
+    ? 'Sélectionnez un compte indépendant pour afficher ses coordonnées enregistrées. Ces coordonnées fictives seront reprises automatiquement comme banque émettrice.'
     : 'Sélectionnez un compte source pour afficher ses coordonnées bancaires.';
+
   if(isIndependent&&$('externalSourceIndependentAccountId')?.value){
     $('externalSourceIndependentAccountId').dispatchEvent(new Event('change'));
   }
 }
-
 async function loadExternalTransferUsers(){
 
   const users = await api('/api/admin/users');
@@ -3183,6 +3166,65 @@ async function saveExternalTransferProfile(){
 // CRÉER LE VIREMENT BANCAIRE EXTERNE
 // -----------------------------------------------------
 
+
+function externalBeneficiaryBankFields(country, bankName='', values={}) {
+  const rule = INDEPENDENT_BANK_FIELD_RULES_V1[String(country||'').trim()];
+  const container = $('externalBeneficiaryBankFields');
+  if (!container) return;
+
+  if (!rule) {
+    container.innerHTML = '<p class="small muted">Aucun profil de coordonnées disponible pour ce pays.</p>';
+    return;
+  }
+
+  const override = rule.bankOverrides?.[String(bankName||'').trim()] || {};
+
+  const fields = rule.fields.map(field => {
+    let pattern = field.pattern || '';
+    if (field.key === 'bic') {
+      pattern = '^[A-Z]{4}' + rule.bicCountry + '[A-Z0-9]{2}(?:[A-Z0-9]{3})?$';
+    }
+    if (field.key === 'institution_number' && override.institution) {
+      pattern = '^' + override.institution + '$';
+    }
+    if (field.key === 'account_number' && override.accountPattern) {
+      pattern = override.accountPattern;
+    }
+
+    const value = values[field.key] || '';
+    return `<label>
+      ${esc(field.label)}${field.required ? ' *' : ' (facultatif)'}
+      <input
+        data-external-beneficiary-field="${esc(field.key)}"
+        id="externalBeneficiary_${esc(field.key)}"
+        value="${esc(value)}"
+        maxlength="${Number(field.maxLength)||128}"
+        ${pattern ? `pattern="${esc(pattern)}"` : ''}
+        ${field.required ? 'required' : ''}
+        autocomplete="off"
+      >
+    </label>`;
+  }).join('');
+
+  container.innerHTML = `
+    <section style="border:1px solid #c9bce8;border-radius:8px;padding:12px;background:#faf8ff">
+      <strong>Coordonnées bancaires du bénéficiaire — ${esc(country)}</strong>
+      <p class="small muted">Renseignez les informations fournies par la banque du bénéficiaire. Les champs obligatoires dépendent du pays.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">
+        ${fields}
+      </div>
+    </section>`;
+}
+
+function collectExternalBeneficiaryBankDetails() {
+  const container = $('externalBeneficiaryBankFields');
+  if (!container) return {};
+  return Object.fromEntries(
+    Array.from(container.querySelectorAll('[data-external-beneficiary-field]'))
+      .map(input => [input.dataset.externalBeneficiaryField, input.value.trim()])
+  );
+}
+
 async function createExternalTransfer(){
 
   try{
@@ -3202,14 +3244,10 @@ async function createExternalTransfer(){
     const bankName =
       $('externalBankName').value.trim();
 
-    const accountNo =
-      $('externalAccountNo').value.trim();
-
-    const iban =
-      $('externalIban').value.trim();
-
-    const bic =
-      $('externalBic').value.trim();
+    const beneficiaryBankDetails = collectExternalBeneficiaryBankDetails();
+    const accountNo = beneficiaryBankDetails.account_number || beneficiaryBankDetails.rib || '';
+    const iban = beneficiaryBankDetails.iban || '';
+    const bic = beneficiaryBankDetails.bic || '';
 
     const amount =
       $('externalAmount').value;
@@ -3249,21 +3287,22 @@ async function createExternalTransfer(){
     }
     let independentIssuer=null;
     if(sourceType==='independent'){
-      const selectedCountry=$('externalIssuerCatalogCountry').value;
-      const selectedBankIndex=$('externalIssuerCatalogBank').value;
-      const catalogCountry=ISSUER_BANK_CATALOG_V1.find(item=>item.country===selectedCountry);
-      const selectedBank=catalogCountry && /^\d+$/.test(selectedBankIndex)
-        ? catalogCountry.banks[Number(selectedBankIndex)]
-        : null;
-      if(!selectedBank){
-        alert('Choisissez le pays et la banque émettrice dans le catalogue.');
-        return;
-      }
-      const bankDetailsError=validateCatalogBankAccountFields('externalIssuerBankFormatFields');
-      if(bankDetailsError){alert(bankDetailsError);return;}
       const sourceAccount=externalIndependentAccountsCache.find(item=>String(item.id)===String(sourceIndependentAccountId));
       if(!sourceAccount){alert('Le compte indépendant sélectionné est introuvable.');return;}
-      independentIssuer={country:catalogCountry.country,bank:selectedBank,fields:collectCatalogBankAccountFields('externalIssuerBankFormatFields'),holder:sourceAccount.holder};
+      const saved=independentBankDetailsFromAccount(sourceAccount);
+      independentIssuer={
+        country:sourceAccount.country,
+        bank:{name:sourceAccount.bank_name,address:sourceAccount.bank_address||''},
+        fields:{
+          transit_number:saved.transit_number,
+          institution_number:saved.institution_number,
+          account_number:saved.account_number,
+          local_bic:saved.bic,
+          rib:saved.rib,
+          iban:saved.iban
+        },
+        holder:sourceAccount.holder
+      };
     }
 
     if(sourceType==='client'&&(!$('externalIssuerCountry').value.trim() ||
@@ -3292,14 +3331,22 @@ async function createExternalTransfer(){
       return;
     }
 
-    if(!accountNo && !iban){
-      alert('Saisissez le numéro de compte ou l’IBAN.');
+    const beneficiaryRule = INDEPENDENT_BANK_FIELD_RULES_V1[beneficiaryCountry];
+    if (!beneficiaryRule) {
+      alert('Sélectionnez un pays disposant d’un profil bancaire.');
       return;
     }
 
-    if(!bic){
-      alert('Saisissez le BIC / SWIFT.');
-      return;
+    for (const field of beneficiaryRule.fields) {
+      const value = String(beneficiaryBankDetails[field.key] || '').trim();
+      if (field.required && !value) {
+        alert('Le champ « ' + field.label + ' » est obligatoire.');
+        return;
+      }
+      if (value && field.pattern && !new RegExp(field.pattern).test(value)) {
+        alert('Le format du champ « ' + field.label + ' » est incorrect.');
+        return;
+      }
     }
 
     if(!amount || Number(amount)<=0){
@@ -3358,6 +3405,7 @@ async function createExternalTransfer(){
           accountNo,
           iban,
           bic,
+          beneficiaryBankDetails,
 
           amount,
           currency,
@@ -3717,32 +3765,24 @@ function independentBankIbanChecksumValid(value){
 function renderIndependentBankCoordinateFields(country,bankName,values={}){
  const container=$('iaBankCoordinatesFields');if(!container)return;
  const format=independentBankFieldsFor(country,bankName);
- if(!format){container.innerHTML='<p class="small">Aucune règle documentée n’est disponible pour cette combinaison pays/banque. Aucun champ bancaire n’est créé.</p>';return;}
+ if(!format){container.innerHTML='<p class="small">Aucun profil pays/banque disponible.</p>';return;}
  const fields=format.fields.map(field=>{
   const value=values[field.key]||'';
-  return `<label>${esc(field.label)}${field.required?' *':' (facultatif)'}<input class="input" id="ia_bank_${field.key}" data-independent-bank-field="${field.key}" autocomplete="off" maxlength="${field.maxLength||64}" ${field.pattern?`pattern="${esc(field.pattern)}"`:''} value="${esc(value)}" ${field.required?'required':''}></label>`;
+  return `<label>${esc(field.label)}${field.required?' *':' (facultatif)'}<input class="input" id="ia_bank_${field.key}" data-independent-bank-field="${field.key}" autocomplete="off" maxlength="128" value="${esc(value)}" ${field.required?'required':''}></label>`;
  }).join('');
- const expected=format.override.bic?`Le BIC publié à recopier manuellement est ${esc(format.override.bic)}.`:'Le BIC doit être recopié depuis les instructions de cette banque; son association exacte à la banque n’est pas vérifiée ici.';
  container.innerHTML=`<section style="border:1px solid #cbd8d2;border-radius:8px;padding:10px;background:#f6faf8">
-  <strong>Coordonnées requises pour ${esc(bankName)} — saisie manuelle uniquement</strong>
-  <div class="small" style="margin:5px 0 8px">${esc(format.note||'')}</div>
+  <strong>Coordonnées fictives du compte interne — saisie manuelle</strong>
+  <p class="small">Les champs obligatoires dépendent du profil pays et banque. Ces valeurs sont fictives, ne sont pas vérifiées auprès d'une banque et ne permettent aucun virement réel.</p>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px">${fields}</div>
-  <p class="small" style="margin:7px 0">${expected}</p>
-  <a class="small" href="${esc(format.source)}" target="_blank" rel="noopener noreferrer">Source des règles nationales</a>
-  ${format.override.source&&format.override.source!==format.source?`<br><a class="small" href="${esc(format.override.source)}" target="_blank" rel="noopener noreferrer">Source bancaire propre à cette banque</a>`:''}
  </section>`;
 }
 function validateIndependentBankCoordinateFields(country,bankName,containerId='iaBankCoordinatesFields'){
  const format=independentBankFieldsFor(country,bankName),container=$(containerId);
- if(!format||!container)return 'Aucune règle bancaire documentée pour cette sélection.';
+ if(!format||!container)return 'Aucun profil pays/banque disponible.';
  for(const input of container.querySelectorAll('[data-independent-bank-field]')){
   const field=format.fields.find(item=>item.key===input.dataset.independentBankField);
-  const value=input.value.trim().replace(/\s+/g,'').toUpperCase();
+  const value=input.value.trim();
   if(field.required&&!value)return `Le champ « ${field.label} » est requis.`;
-  if(!value)continue;
-  if(field.pattern&&!new RegExp(field.pattern).test(value))return `Le format de « ${field.label} » n’est pas conforme à la règle documentée.`;
-  if(field.expected&&value!==field.expected)return `Le BIC saisi ne correspond pas au BIC publié pour ${bankName}.`;
-  if(field.kind==='iban'&&!independentBankIbanChecksumValid(value))return `La clé de contrôle de « ${field.label} » est invalide.`;
  }
  return '';
 }
