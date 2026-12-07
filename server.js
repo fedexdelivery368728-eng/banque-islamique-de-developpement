@@ -371,11 +371,17 @@ function independentCoordinates(country,bank,reference){
 }
 function independentAccountWithCoordinates(account){
  if(!account)return account;
+ const {login_password_salt,login_password_hash,...safeAccount}=account;
+ const bankLoginPath=account.login_username
+  ?'/banques/'+independentBankSlug(account.country,account.bank_name):'';
  return {
-  ...account,
+  ...safeAccount,
   swift:account.swift||'',
   iban:account.iban||'',
-  rib:account.rib||''
+  rib:account.rib||'',
+  bank_login_path:bankLoginPath,
+  bank_login_url:bankLoginPath
+   ?String(process.env.PUBLIC_BASE_URL||'https://bid-developpement.com').replace(/\/+$/,'')+bankLoginPath:''
  };
 }
 
@@ -1066,9 +1072,9 @@ app.get('/bank-logos/:filename',(req,res)=>{
 
 async function generateExternalTransferPdf(transfer, sourceUser, lang='fr', options={}){
   const translations={
-    fr:{bank:'Banque Islamique de Développement',title:'ATTESTATION DE VIREMENT',date:'Date',transfer:'Virement n°',reference:'Réf.',sourceReference:'Référence interne',senderSection:'ÉMETTEUR',beneficiarySection:'BÉNÉFICIAIRE',name:'Nom',displayName:'Nom affiché',country:'Pays',address:'Adresse',bankLabel:'Banque',bankUnknown:'Banque bénéficiaire non identifiée',logoFallback:'Logo indisponible — repère neutre',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'Montant',status:'Statut du virement',pending:'En attente de justificatif',reason:'Motif',condition:'Condition du virement',verification:'Vérification en ligne',footer:'Document valeur bancaire. Le QR code ouvre la page de vérification.'},
-    en:{bank:'Islamic Development Bank',title:'TRANSFER CERTIFICATE',date:'Date',transfer:'Transfer no.',reference:'Reference',sourceReference:'Internal reference',senderSection:'SENDER',beneficiarySection:'BENEFICIARY',name:'Name',displayName:'Display name',country:'Country',address:'Address',bankLabel:'Bank',bankUnknown:'Beneficiary bank not identified',logoFallback:'Logo unavailable — neutral mark',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'Amount',status:'Transfer status',pending:'Awaiting supporting documents',reason:'Reason',condition:'Transfer conditions',verification:'Online verification',footer:'document with  banking validity. The QR code opens the verification page.'},
-    ar:{bank:'بنك التنمية الإسلامي',title:'شهادة تحويل',date:'التاريخ',transfer:'رقم التحويل',reference:'المرجع',sourceReference:'المرجع الداخلي',senderSection:'المرسِل',beneficiarySection:'المستفيد',name:'الاسم',displayName:'الاسم المعروض',country:'البلد',address:'العنوان',bankLabel:'البنك',bankUnknown:'بنك المستفيد غير محدد',logoFallback:'الشعار غير متاح — علامة محايدة',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'المبلغ',status:'حالة التحويل',pending:'بانتظار المستندات الداعمة',reason:'السبب',condition:'شروط التحويل',verification:'التحقق عبر الإنترنت',footer:'مستند تجريبي غير رسمي. يفتح رمز QR صفحة التحقق.'}
+    fr:{bank:'Banque Islamique de Développement',title:'ATTESTATION DE VIREMENT',date:'Date',transfer:'Virement n°',reference:'Réf.',sourceReference:'Référence interne',senderSection:'ÉMETTEUR',beneficiarySection:'BÉNÉFICIAIRE',name:'Nom',displayName:'Nom affiché',country:'Pays',address:'Adresse',bankLabel:'Banque',bankUnknown:'Banque bénéficiaire non identifiée',logoFallback:'Logo indisponible — repère neutre',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'Montant',status:'Statut du virement',pending:'En attente de justificatif',reason:'Motif',condition:'Condition du virement',verification:'Vérification en ligne',tracking:'Suivi personnalisé',footer:'Document valeur bancaire. Le QR code ouvre la page de vérification.'},
+    en:{bank:'Islamic Development Bank',title:'TRANSFER CERTIFICATE',date:'Date',transfer:'Transfer no.',reference:'Reference',sourceReference:'Internal reference',senderSection:'SENDER',beneficiarySection:'BENEFICIARY',name:'Name',displayName:'Display name',country:'Country',address:'Address',bankLabel:'Bank',bankUnknown:'Beneficiary bank not identified',logoFallback:'Logo unavailable — neutral mark',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'Amount',status:'Transfer status',pending:'Awaiting supporting documents',reason:'Reason',condition:'Transfer conditions',verification:'Online verification',tracking:'Personalized tracking',footer:'document with  banking validity. The QR code opens the verification page.'},
+    ar:{bank:'بنك التنمية الإسلامي',title:'شهادة تحويل',date:'التاريخ',transfer:'رقم التحويل',reference:'المرجع',sourceReference:'المرجع الداخلي',senderSection:'المرسِل',beneficiarySection:'المستفيد',name:'الاسم',displayName:'الاسم المعروض',country:'البلد',address:'العنوان',bankLabel:'البنك',bankUnknown:'بنك المستفيد غير محدد',logoFallback:'الشعار غير متاح — علامة محايدة',bic:'BIC / SWIFT',rib:'RIB',iban:'IBAN',amount:'المبلغ',status:'حالة التحويل',pending:'بانتظار المستندات الداعمة',reason:'السبب',condition:'شروط التحويل',verification:'التحقق عبر الإنترنت',tracking:'متابعة مخصصة',footer:'مستند تجريبي غير رسمي. يفتح رمز QR صفحة التحقق.'}
   };
   const t=translations[lang]||translations.fr;
   const independentSource=!!transfer.source_independent_account_id;
@@ -1096,6 +1102,9 @@ async function generateExternalTransferPdf(transfer, sourceUser, lang='fr', opti
   const fontPath=path.join(__dirname,'fonts','NotoSansArabic[wdth,wght].ttf');
   const orderNumber=transfer.order_number||'OV-'+String(transfer.id).padStart(8,'0');
   let verificationUrl;
+  let trackingToken=null;
+  let trackingUrl=null;
+  let trackingQrBuffer=null;
 
   if(options.externalTracking===true){
     let qrTracking=db.prepare(
@@ -1117,12 +1126,22 @@ async function generateExternalTransferPdf(transfer, sourceUser, lang='fr', opti
       qrTracking={token};
     }
 
+    trackingToken=qrTracking.token;
     verificationUrl='https://bid-developpement.com/attestation-verification?token='+encodeURIComponent(qrTracking.token);
   }else{
     verificationUrl='https://bid-developpement.com/attestation-verification?ref='+encodeURIComponent(orderNumber);
   }
   const qrDataUrl=await QRCode.toDataURL(verificationUrl,{width:180,margin:1,errorCorrectionLevel:'H'});
-  const qrBuffer=Buffer.from(qrDataUrl.replace(/^data:image\/png;base64,/,''),'base64');
+  const qrBuffer=Buffer.from(qrDataUrl.replace(/^data:image\/png;base64/,''),'base64');
+  if(options.externalTracking===true && independentSource && trackingToken){
+    const trackingBank=externalTransferIssuerBankName(transfer);
+    const trackingCountry=transfer.source_independent_country||transfer.sender_bank_country||'';
+    const bankSlug=independentBankSlug(trackingCountry,trackingBank);
+    const baseUrl=String(PUBLIC_BASE_URL||'https://bid-developpement.com').replace(/\/+$/,'');
+    trackingUrl=baseUrl+'/suivi-virement/'+encodeURIComponent(trackingToken)+'?banque='+encodeURIComponent(bankSlug);
+    const trackingDataUrl=await QRCode.toDataURL(trackingUrl,{width:180,margin:1,errorCorrectionLevel:'H'});
+    trackingQrBuffer=Buffer.from(trackingDataUrl.replace(/^data:image\/png;base64/,''),'base64');
+  }
   const amount=(Number(transfer.amount_cents||0)/100).toLocaleString(lang==='en'?'en-US':lang==='ar'?'ar':'fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+(transfer.currency||'USD');
   const date=transfer.created_at?new Date(transfer.created_at).toLocaleString(lang==='en'?'en-GB':lang==='ar'?'ar':'fr-FR'):'—';
   // Le pays du compte source prime sur les anciennes valeurs par défaut du virement.
@@ -1202,6 +1221,14 @@ async function generateExternalTransferPdf(transfer, sourceUser, lang='fr', opti
     doc.restore();
   }
   doc.fontSize(7).fillColor('#555').text(t.verification,425,bottomY+106,{width:132,align:'center'});
+  if(trackingQrBuffer && trackingUrl){
+    const trackingX=345,trackingY=bottomY+20,trackingSize=65;
+    doc.image(trackingQrBuffer,trackingX,trackingY,{width:trackingSize,height:trackingSize});
+    doc.font(fontPath).fontSize(7).fillColor('#075b49')
+      .text(t.tracking,325,bottomY+88,{width:105,align:'center'});
+    doc.font('Helvetica').fontSize(5).fillColor('#33443e')
+      .text(trackingUrl,315,bottomY+101,{width:125,align:'center',link:trackingUrl});
+  }
   doc.moveTo(35,770).lineWidth(0.6).strokeColor('#9fc6c0').stroke();
   doc.fontSize(8).fillColor('#5c6964').text(t.footer,35,781,{width:525,align:'center'});
   doc.end(); return finished;
@@ -6189,6 +6216,49 @@ const independentMoneyToCents = value => {
   if (!Number.isFinite(n) || n < 0 || n > 999999999999) return null;
   return Math.round(n * 100);
 };
+
+// Identifiants sécurisés des comptes indépendants
+ensureIndependentAccountColumn('login_username', "TEXT NOT NULL DEFAULT ''");
+ensureIndependentAccountColumn('login_password_salt', "TEXT NOT NULL DEFAULT ''");
+ensureIndependentAccountColumn('login_password_hash', "TEXT NOT NULL DEFAULT ''");
+
+db.exec(`
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_independent_accounts_login_username
+  ON independent_accounts(lower(login_username))
+  WHERE login_username <> ''
+`);
+
+function independentBankSlug(country, bankName) {
+  return `${country}-${bankName}`
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+function independentPasswordCredentials(password) {
+  const salt = crypto.randomBytes(16);
+  const derived = crypto.scryptSync(password, salt, 64);
+  return {
+    salt: salt.toString('hex'),
+    hash: derived.toString('hex')
+  };
+}
+
+function independentPasswordMatches(password, saltHex, hashHex) {
+  try {
+    const salt = Buffer.from(saltHex, 'hex');
+    const expected = Buffer.from(hashHex, 'hex');
+    if (!salt.length || !expected.length) return false;
+    const actual = crypto.scryptSync(password, salt, expected.length);
+    return actual.length === expected.length &&
+      crypto.timingSafeEqual(actual, expected);
+  } catch {
+    return false;
+  }
+}
+
 const independentAccountSelect = `
  SELECT * FROM independent_accounts WHERE archived_at IS NULL
 `;
@@ -6208,6 +6278,8 @@ app.post('/api/admin/independent-accounts', adminAuth, (req,res)=>{
     const holderEmail=String(req.body.holder_email||'').trim().slice(0,200);
     const holderPhone=String(req.body.holder_phone||'').trim().slice(0,40);
     const holderAddress=String(req.body.holder_address||'').trim().slice(0,240);
+    const loginUsername=String(req.body.login_username||'').trim().toLowerCase();
+    const loginPassword=String(req.body.login_password||'');
     const country=String(req.body.country||'').trim().slice(0,100);
     const bank=String(req.body.bank_name||'').trim().slice(0,160);
     const address=String(req.body.bank_address||'').trim().slice(0,240);
@@ -6231,17 +6303,24 @@ app.post('/api/admin/independent-accounts', adminAuth, (req,res)=>{
     const bankDetails=bankDetailsCheck.values;
     if(!holder||!country||!bank||!/^[A-Z]{3}$/.test(currency)||opening===null||!/^\d{4}-\d{2}-\d{2}$/.test(opened))
       return res.status(400).json({error:'INVALID_ACCOUNT_DATA'});
+    if(!/^[a-z0-9._-]{4,40}$/.test(loginUsername)||loginPassword.length<12||loginPassword.length>200)
+      return res.status(400).json({error:'INVALID_LOGIN_CREDENTIALS'});
+    if(db.prepare('SELECT id FROM independent_accounts WHERE lower(login_username)=lower(?) LIMIT 1').get(loginUsername))
+      return res.status(409).json({error:'LOGIN_USERNAME_ALREADY_EXISTS'});
+    const credentials=independentPasswordCredentials(loginPassword);
     const create=db.transaction(()=>{
       const result=db.prepare(`INSERT INTO independent_accounts
        (holder,holder_email,holder_phone,holder_address,country,bank_name,bank_address,
         currency,balance_cents,status,opened_at,bank_transit_number,bank_institution_number,
         bank_account_number,bank_account_bic,bank_account_iban,bank_account_rib,bank_bank_code,
-        bank_branch_code,bank_rib_key,created_at,updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?, 'active',?,?,?,?,?,?,?,?,?,?,?,?)`)
+        bank_branch_code,bank_rib_key,login_username,login_password_salt,login_password_hash,
+        created_at,updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?, 'active',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
        .run(holder,holderEmail,holderPhone,holderAddress,country,bank,address,currency,opening,opened,
          bankDetails.transit_number||'',bankDetails.institution_number||'',bankDetails.account_number||'',
          bankDetails.bic||'',bankDetails.iban||'',bankDetails.rib||'',bankDetails.bank_code||'',
-         bankDetails.branch_code||'',bankDetails.rib_key||'',now(),now());
+         bankDetails.branch_code||'',bankDetails.rib_key||'',loginUsername,
+         credentials.salt,credentials.hash,now(),now());
       const id=Number(result.lastInsertRowid);
       const ref='INT-'+String(id).padStart(6,'0');
       db.prepare(`UPDATE independent_accounts
@@ -6254,7 +6333,12 @@ app.post('/api/admin/independent-accounts', adminAuth, (req,res)=>{
       return independentAccountWithCoordinates(db.prepare('SELECT * FROM independent_accounts WHERE id=?').get(id));
     });
     res.status(201).json({ok:true,account:create()});
-  } catch(e) { console.error(e); res.status(500).json({error:'ACCOUNT_CREATE_FAILED'}); }
+  } catch(e) {
+    if(String(e.code||'').includes('SQLITE_CONSTRAINT_UNIQUE'))
+      return res.status(409).json({error:'LOGIN_USERNAME_ALREADY_EXISTS'});
+    console.error(e);
+    res.status(500).json({error:'ACCOUNT_CREATE_FAILED'});
+  }
 });
 app.get('/api/admin/independent-accounts/:id', adminAuth, (req,res)=>{
   const id=Number(req.params.id);
@@ -6458,6 +6542,131 @@ app.get('/api/admin/independent-accounts/:id/statement.pdf', adminAuth, (req,res
     .text('Ce relevé est un document interne. Il  constitue  un relevé bancaire, et prouve un dépôt et  permet une opération de paiement.');
   doc.end();
 });
+
+
+// Pages bancaires personnalisées — espace BID
+function findIndependentBankBySlug(slug) {
+  return db.prepare(`
+    SELECT DISTINCT country, bank_name
+    FROM independent_accounts
+    WHERE status='active' AND archived_at IS NULL
+      AND login_username <> ''
+  `).all().find(row =>
+    independentBankSlug(row.country,row.bank_name) === String(slug)
+  ) || null;
+}
+
+function independentAccountAuth(req,res,next) {
+  const id=Number(req.session.independentAccountId);
+  if(!Number.isInteger(id)||id<1)
+    return res.status(401).json({error:'LOGIN_REQUIRED'});
+  const account=db.prepare(`
+    SELECT id,status,archived_at,country,bank_name
+    FROM independent_accounts WHERE id=?
+  `).get(id);
+  if(!account||account.status!=='active'||account.archived_at)
+    return res.status(403).json({error:'ACCOUNT_UNAVAILABLE'});
+  req.independentAccountId=id;
+  req.independentAccount=account;
+  next();
+}
+
+app.get('/banques/:slug',(req,res)=>{
+  const bank=findIndependentBankBySlug(req.params.slug);
+  if(!bank)return res.status(404).send('Page bancaire introuvable.');
+  res.sendFile(path.join(__dirname,'independent-bank.html'));
+});
+
+app.get('/api/independent-bank/:slug',(req,res)=>{
+  const bank=findIndependentBankBySlug(req.params.slug);
+  if(!bank)return res.status(404).json({error:'BANK_PAGE_NOT_FOUND'});
+  res.json({
+    ok:true,
+    bank_name:bank.bank_name,
+    country:bank.country,
+    notice:'Espace BID. Cette page est un portail officiel de la banque référencée.'
+  });
+});
+
+app.post('/api/independent-bank/:slug/login',(req,res)=>{
+  try {
+    const bank=findIndependentBankBySlug(req.params.slug);
+    if(!bank)return res.status(404).json({error:'BANK_PAGE_NOT_FOUND'});
+    const username=String(req.body.username||'').trim().toLowerCase();
+    const password=String(req.body.password||'');
+    if(!username||!password||password.length>200)
+      return res.status(401).json({error:'INVALID_LOGIN'});
+    const account=db.prepare(`
+      SELECT id,login_password_salt,login_password_hash
+      FROM independent_accounts
+      WHERE lower(login_username)=?
+        AND lower(country)=lower(?)
+        AND lower(bank_name)=lower(?)
+        AND status='active' AND archived_at IS NULL
+      LIMIT 1
+    `).get(username,bank.country,bank.bank_name);
+    if(!account||!independentPasswordMatches(
+      password,account.login_password_salt,account.login_password_hash
+    ))return res.status(401).json({error:'INVALID_LOGIN'});
+    req.session.independentAccountId=account.id;
+    req.session.independentBankSlug=req.params.slug;
+    req.session.save(err=>{
+      if(err){
+        console.error(err);
+        return res.status(500).json({error:'SESSION_SAVE_FAILED'});
+      }
+      res.json({ok:true});
+    });
+  } catch(error) {
+    console.error(error);
+    res.status(500).json({error:'LOGIN_FAILED'});
+  }
+});
+
+app.get('/api/independent-account/me',independentAccountAuth,(req,res)=>{
+  try {
+    if(req.session.independentBankSlug !==
+       independentBankSlug(req.independentAccount.country,req.independentAccount.bank_name))
+      return res.status(403).json({error:'BANK_PAGE_MISMATCH'});
+    const account=db.prepare(`
+      SELECT * FROM independent_accounts
+      WHERE id=? AND status='active' AND archived_at IS NULL
+    `).get(req.independentAccountId);
+    if(!account)return res.status(403).json({error:'ACCOUNT_UNAVAILABLE'});
+    const movements=db.prepare(`
+      SELECT kind,amount_cents,description,balance_after_cents,created_at
+      FROM independent_account_movements
+      WHERE account_id=? ORDER BY created_at DESC,id DESC LIMIT 200
+    `).all(account.id);
+    res.json({
+      ok:true,
+      account:{
+        reference:account.reference,
+        holder:account.holder,
+        bank_name:account.bank_name,
+        country:account.country,
+        currency:account.currency,
+        balance_cents:account.balance_cents,
+        status:account.status,
+        opened_at:account.opened_at
+      },
+      movements
+    });
+  } catch(error) {
+    console.error(error);
+    res.status(500).json({error:'ACCOUNT_LOAD_FAILED'});
+  }
+});
+
+app.post('/api/independent-account/logout',(req,res)=>{
+  delete req.session.independentAccountId;
+  delete req.session.independentBankSlug;
+  req.session.save(err=>{
+    if(err)return res.status(500).json({error:'LOGOUT_FAILED'});
+    res.json({ok:true});
+  });
+});
+
 
 app.get('*',(req,res)=>{
   res.sendFile(path.join(__dirname,'index.html'));

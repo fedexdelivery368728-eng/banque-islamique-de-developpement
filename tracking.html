@@ -261,6 +261,10 @@ displayValue('condition',x.conditionText);
 const independentSource=x.sourceType==='independent';
 $('independentSourceDetails').style.display=independentSource?'grid':'none';
 showBankIdentity('sourceBank',x.sourceBank,x.sourceBankLogo);
+if(independentSource && x.sourceBank){
+  $('heading').textContent=t.title+' — '+x.sourceBank;
+  document.title=t.title+' — '+x.sourceBank;
+}
 if(independentSource){
 displayValue('sourceHolder',x.sourceHolder||x.senderName);
 displayValue('sourceReference',x.sourceReference);
