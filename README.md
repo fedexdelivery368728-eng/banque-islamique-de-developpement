@@ -1,14 +1,14 @@
 # Banque Islamique de Développement — PROTOTYPE
 
-Application bancaire virtuelle de simulation.
+Application virtuelle de présentation bancaire.
 
 ## Fonctions
 
-- création de comptes simulés
+- création de comptes de test
 - connexion / déconnexion
 - solde virtuel en dollars américains (USD)
-- crédit de simulation de $1,000
-- virements internes simulés
+- crédit de test de 1 000 USD
+- virements internes de test
 - bénéficiaires
 - historique avec solde après opération
 - français / English / العربية
@@ -24,4 +24,4 @@ npm start
 
 Le fichier `render.yaml` configure un service Node avec un disque persistant monté sur `/var/data` et une clé de session générée automatiquement.
 
-Le projet reste une **simulation** : ne pas utiliser de vrais identifiants bancaires, cartes, comptes ou fonds.
+Environnement de démonstration : les comptes, soldes et opérations affichés ne représentent pas des fonds ou services bancaires réels. N’utilisez aucune véritable donnée bancaire.

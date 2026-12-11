@@ -994,6 +994,8 @@ input[type="datetime-local"]:focus{
   <label>Email de contact<input id="iaHolderEmail" class="input" type="email" maxlength="200"></label>
   <label>Téléphone de contact<input id="iaHolderPhone" class="input" type="tel" maxlength="40"></label>
   <label style="grid-column:1/-1">Adresse de contact<input id="iaHolderAddress" class="input" maxlength="240"></label>
+  <label>Identifiant de connexion<input id="iaLoginUsername" class="input" minlength="4" maxlength="40" autocomplete="off" required></label>
+  <label>Mot de passe initial (12 caractères minimum)<input id="iaLoginPassword" class="input" type="password" minlength="12" maxlength="200" autocomplete="new-password" required></label>
   <label>Pays<select id="iaCountry" class="input"></select></label>
   <label>Banque référencée<select id="iaBank" class="input"></select></label>
   <label style="grid-column:1/-1">Adresse bancaire référencée<input id="iaBankAddress" class="input" maxlength="240"></label>
@@ -1128,6 +1130,102 @@ input[type="datetime-local"]:focus{
 
 
 <section class="card" id="customQrTool"><h2>Générateur de code QR personnalisé</h2><p class="muted">Outil indépendant des comptes et des virements : encodez un texte ou un lien de votre choix.</p><label for="customQrContent">Texte ou lien</label><textarea id="customQrContent" rows="4" maxlength="2500" placeholder="Saisissez un texte ou https://exemple.com" style="width:100%;resize:vertical"></textarea><div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:12px"><div><label for="customQrSize">Taille</label><select id="customQrSize"><option value="180">180 × 180</option><option value="256" selected>256 × 256</option><option value="384">384 × 384</option><option value="512">512 × 512</option></select></div><div><label for="customQrColor">Couleur</label><input id="customQrColor" type="color" value="#073d34" style="height:44px;width:64px;padding:4px"></div><button type="button" class="primary" onclick="generateCustomQr()">Générer le QR</button><button type="button" onclick="downloadCustomQr()">Télécharger PNG</button></div><div id="customQrResult" style="margin-top:18px;min-height:10px"></div><p class="muted" style="font-size:13px">N’encodez pas de mots de passe, données bancaires ou informations confidentielles.</p></section>
+</section>
+
+<!-- BID_REMITTANCE_ADMIN_UI_V1 -->
+<section class="card" id="RemittanceModule" style="margin-top:22px;padding:22px">
+  <h2>transferts internationaux</h2>
+  <p style="padding:12px;background:#fff1f0;color:#a61b1b;border-radius:8px;font-weight:bold">
+    UNIQUEMENT — AVEC VALEUR DE TRANSFERT. les fonds sont envoyé ou mis à disposition. Module  affilié à Western Union.
+  </p>
+
+  <h3>Créer un envoie</h3>
+  <form id="RemittanceForm">
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">
+      <div>
+        <label>Nom de l'expéditeur</label>
+        <input name="sender_name" required maxlength="120">
+      </div>
+      <div>
+        <label>Pays de l'expéditeur</label>
+        <select name="sender_country" required>
+          <option value="">Choisir</option>
+          <option>Maroc</option><option>Cameroun</option><option>France</option>
+          <option>Émirats arabes unis</option><option>Canada</option>
+          <option>États-Unis</option><option>Israël</option><option>Royaume-Uni</option>
+          <option>Îles Caïmans</option><option>Arabie saoudite</option><option>Qatar</option>
+        </select>
+      </div>
+      <div>
+        <label>Téléphone expéditeur</label>
+        <input name="sender_phone" maxlength="40">
+      </div>
+      <div>
+        <label>Courriel expéditeur</label>
+        <input name="sender_email" type="email" maxlength="150">
+      </div>
+      <div>
+        <label>Nom du bénéficiaire</label>
+        <input name="recipient_name" required maxlength="120">
+      </div>
+      <div>
+        <label>Pays du bénéficiaire</label>
+        <select name="recipient_country" required>
+          <option value="">Choisir</option>
+          <option>Maroc</option><option>Cameroun</option><option>France</option>
+          <option>Émirats arabes unis</option><option>Canada</option>
+          <option>États-Unis</option><option>Israël</option><option>Royaume-Uni</option>
+          <option>Îles Caïmans</option><option>Arabie saoudite</option><option>Qatar</option>
+        </select>
+      </div>
+      <div>
+        <label>Téléphone bénéficiaire</label>
+        <input name="recipient_phone" maxlength="40">
+      </div>
+      <div>
+        <label>Montant indicatif</label>
+        <input name="amount" type="number" min="0.01" max="100000000" step="0.01" required>
+      </div>
+      <div>
+        <label>Devise</label>
+        <select name="currency" required>
+          <option>USD</option><option>EUR</option><option>CAD</option>
+          <option>MAD</option><option>XAF</option><option>AED</option>
+          <option>ILS</option><option>GBP</option><option>KYD</option>
+          <option>SAR</option><option>QAR</option>
+        </select>
+      </div>
+      <div>
+        <label>Nom du point de service</label>
+        <input name="agency_name" value="Point de service " maxlength="120">
+      </div>
+      <div>
+        <label>Adresse d'exemple</label>
+        <input name="agency_address" maxlength="250"
+          value="Adresse d’exemple — non vérifiée">
+        <small>Cette adresse est un exemple, pas une adresse réelle d'agence.</small>
+      </div>
+      <div>
+        <label>Date de condition</label>
+        <input name="condition_date" type="date">
+      </div>
+    </div>
+    <div style="margin-top:14px">
+      <label>Conditions</label>
+      <textarea name="condition_text" rows="3" maxlength="2000" style="width:100%"></textarea>
+    </div>
+    <button class="primary" type="submit" style="margin-top:15px">
+      Créer un envoie
+    </button>
+    <p id="RemittanceMessage" role="status"></p>
+  </form>
+
+  <hr style="margin:24px 0">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+    <h3>Envoie enregistrées</h3>
+    <button type="button" onclick="loadRemittances()">Actualiser</button>
+  </div>
+  <div id="RemittanceList">Chargement…</div>
 </section>
 
 </div>
@@ -3876,11 +3974,14 @@ async function iaCreate(){
    holder_phone:$('iaHolderPhone').value,holder_address:$('iaHolderAddress').value,
    country:item.country,bank_name:b.name,bank_address:$('iaBankAddress').value,
    bank_details:bankFields,
+   login_username:$('iaLoginUsername').value,
+   login_password:$('iaLoginPassword').value,
    currency:$('iaCurrency').value,opening_balance:$('iaOpening').value,opened_at:$('iaOpened').value
   })});
-  $('iaMessage').textContent='Compte créé : '+data.account.reference;
+  $('iaMessage').textContent='Compte créé : '+data.account.reference+' — Identifiant : '+data.account.login_username;
   $('iaHolder').value=''; $('iaHolderEmail').value=''; $('iaHolderPhone').value='';
   $('iaHolderAddress').value=''; $('iaOpening').value='0';
+  $('iaLoginUsername').value=''; $('iaLoginPassword').value='';
   renderIndependentBankCoordinateFields(item.country,b.name,{});
   await iaLoad();
  }catch(e){$('iaMessage').textContent='Erreur : '+e.message;}
@@ -3891,7 +3992,8 @@ async function iaLoad(){
   const data=await iaRequest('/api/admin/independent-accounts?q='+q);
   $('iaRows').innerHTML=data.accounts.map(a=>`<tr>
    <td>${esc(a.reference)}</td><td>${esc(a.holder)}</td>
-   <td>${esc(a.bank_name)}<br><small>${esc(a.country)}</small></td>
+   <td>${esc(a.bank_name)}<br><small>${esc(a.country)}</small>
+    ${a.bank_login_url?`<br><small>Identifiant : ${esc(a.login_username)}<br><a href="${esc(a.bank_login_url)}" target="_blank" rel="noopener">Page de connexion</a></small>`:''}</td>
    <td>${iaMoney(a.balance_cents,a.currency)}</td><td>${a.status==='active'?'Actif':'Bloqué'}</td>
    <td style="white-space:nowrap">
     <button type="button" onclick="iaDetails(${a.id})">Détails</button>
@@ -3915,6 +4017,7 @@ async function iaDetails(id){
   const legacyInternalRefs=[a.swift,a.iban,a.rib].filter(Boolean);
   $('iaDetails').innerHTML=`<h3>${esc(a.holder)} — ${esc(a.reference)}</h3>
    <p>${esc(a.bank_name)} · ${esc(a.country)} · ${esc(a.currency)} · Solde : ${iaMoney(a.balance_cents,a.currency)}</p>
+   ${a.bank_login_url?`<p><strong>Accès personnalisé du titulaire</strong><br>Identifiant : ${esc(a.login_username)}<br><a href="${esc(a.bank_login_url)}" target="_blank" rel="noopener">${esc(a.bank_login_url)}</a></p>`:''}
    <p><strong>Coordonnées du titulaire</strong><br>Email : ${esc(a.holder_email||'—')}<br>Téléphone : ${esc(a.holder_phone||'—')}<br>Adresse : ${esc(a.holder_address||'—')}</p>
    <p><strong>Coordonnées bancaires saisies manuellement</strong>${bankCoordinates}</p>
    ${legacyInternalRefs.length?`<p><strong>Anciennes références internes BID — non émises ni validées par une banque</strong><br>${legacyInternalRefs.map(esc).join('<br>')}</p>`:''}
@@ -6368,6 +6471,105 @@ function syncIssuerBankCatalogFromFields(){
     bankSelect.dispatchEvent(new Event('change'));
   }
 }
+
+
+// BID_REMITTANCE_ADMIN_UI_V1
+async function RemittanceRequest(url, options={}) {
+  const response = await fetch(url, {
+    credentials:'same-origin',
+    ...options,
+    headers:{'Content-Type':'application/json',...(options.headers||{})}
+  });
+  const data = await response.json().catch(()=>({}));
+  if(!response.ok) throw new Error(data.error || 'Erreur de communication');
+  return data;
+}
+
+async function loadRemittances() {
+  const target=document.getElementById('RemittanceList');
+  if(!target)return;
+  target.textContent='Chargement…';
+  try {
+    const data=await RemittanceRequest('/api/admin/remittances');
+    if(!data.length){
+      target.textContent='enregistrée.';
+      return;
+    }
+    target.innerHTML=data.map(item=>`
+      <article style="border:1px solid #ccd5df;border-radius:10px;padding:15px;margin:12px 0">
+        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <strong>${esc(item.reference)}</strong>
+          <strong>${esc(item.status)}</strong>
+        </div>
+        <p>Expéditeur : ${esc(item.sender_name)} (${esc(item.sender_country)})</p>
+        <p>Bénéficiaire : ${esc(item.recipient_name)} (${esc(item.recipient_country)})</p>
+        <p>Montant indicatif : ${(Number(item.amount_cents)/100).toFixed(2)} ${esc(item.currency)}</p>
+        <p>Code  : ${esc(item.code)}</p>
+        <p>Point de service : ${esc(item.agency_name)} — ${esc(item.agency_address)}</p>
+        <p style="display:flex;gap:8px;flex-wrap:wrap">
+          <a class="primary" style="padding:9px 12px;border-radius:7px"
+             href="/api/admin/remittances/${item.id}/pdf" target="_blank">PDF</a>
+          <a href="/transfert/${encodeURIComponent(item.tracking_token)}" target="_blank">Ouvrir le suivi</a>
+          <button type="button" onclick="showRemittanceHistory(${item.id})">Historique</button>
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <select id="Status${item.id}">
+            ${['Envoie créée','Envoie en cours','Envoie suspendue','Envoie clôturée'].map(v=>
+              `<option ${item.status===v?'selected':''}>${v}</option>`).join('')}
+          </select>
+          <button type="button" onclick="updateRemittance(${item.id})">Mettre à jour le statut</button>
+        </div>
+        <div id="History${item.id}" style="margin-top:10px"></div>
+      </article>
+    `).join('');
+  } catch(error) {
+    target.textContent='Impossible de charger envoie : '+error.message;
+  }
+}
+
+async function updateRemittance(id) {
+  try {
+    const status=document.getElementById('Status'+id).value;
+    await RemittanceRequest('/api/admin/remittances/'+id,{
+      method:'PATCH',body:JSON.stringify({status})
+    });
+    await loadRemittances();
+  } catch(error) { alert(error.message); }
+}
+
+async function showRemittanceHistory(id) {
+  const target=document.getElementById('History'+id);
+  try {
+    const data=await RemittanceRequest('/api/admin/remittances/'+id+'/history');
+    target.innerHTML='<strong>Historique</strong><ul>'+data.history.map(item=>
+      `<li>${esc(item.event_date)} — ${esc(item.description)}</li>`
+    ).join('')+'</ul>';
+  } catch(error) { target.textContent=error.message; }
+}
+
+document.getElementById('RemittanceForm')?.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const form=event.currentTarget;
+  const message=document.getElementById('RemittanceMessage');
+  const body=Object.fromEntries(new FormData(form).entries());
+  message.textContent='Enregistrement…';
+  try {
+    const data=await RemittanceRequest('/api/admin/remittances',{
+      method:'POST',body:JSON.stringify(body)
+    });
+    message.innerHTML=`Créée : <strong>${esc(data.reference)}</strong><br>
+      Code : ${esc(data.code)}<br>
+      <a href="${esc(data.tracking_url)}" target="_blank">Ouvrir le suivi</a>`;
+    form.reset();
+    form.elements.agency_name.value='Point de service';
+    form.elements.agency_address.value='Adresse d’exemple — non vérifiée';
+    await loadRemittances();
+  } catch(error) {
+    message.textContent='Erreur : '+error.message;
+  }
+});
+
+document.addEventListener('DOMContentLoaded',loadRemittances);
 
 </script>
 

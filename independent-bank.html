@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Espace bancaire — BID</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5f8;color:#17243a;font-family:Arial,sans-serif}
+header{background:#102b50;color:white;padding:25px 20px}
+header .brand{font-size:13px;letter-spacing:1.5px;color:#c7d8ef}
+main{max-width:850px;margin:30px auto;padding:0 16px}
+.card{background:white;border:1px solid #dce4ed;border-radius:14px;padding:24px;margin-bottom:18px;box-shadow:0 5px 20px #142b4810}
+.notice{background:#fff6df;border:1px solid #e7d39b;color:#70551a;padding:13px;border-radius:9px;font-size:13px;line-height:1.5}
+label{display:block;font-weight:600;margin:14px 0 6px}
+input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px}
+button{padding:12px 18px;border:0;border-radius:8px;background:#174a7e;color:white;font-weight:700;cursor:pointer;margin-top:16px}
+button.secondary{background:#64748b}
+.muted{color:#64748b;font-size:13px}
+#error{color:#a32929}
+table{width:100%;border-collapse:collapse;margin-top:12px}
+th,td{text-align:left;padding:10px 7px;border-bottom:1px solid #e5eaf0;font-size:13px}
+#dashboard{display:none}
+.balance{font-size:30px;font-weight:700;color:#174a7e;margin:8px 0}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand">BID · PLATEFORME</div>
+ <h1 id="bankName">Espace bancaire</h1>
+ <div id="country"></div>
+</header>
+<main>
+ <div class="notice">
+  <strong>Information importante :</strong> cet espace est indépendante de la BID.
+  Il n’est ni exploité ni approuvé par la banque référencée.  service bancaire réel,
+  dépôt, paiement ou transfert bancaire est fourni.
+ </div>
+ <section class="card" id="login">
+  <h2>Se connecter</h2>
+  <p class="muted">Utilisez les identifiants qui vous ont été attribués par l’administrateur de la plateforme.</p>
+  <form id="loginForm">
+   <label for="username">Identifiant</label>
+   <input id="username" name="username" autocomplete="username" required maxlength="40">
+   <label for="password">Mot de passe</label>
+   <input id="password" name="password" type="password" autocomplete="current-password" required>
+   <button type="submit">Se connecter</button>
+  </form>
+  <p id="error" role="alert"></p>
+ </section>
+ <section class="card" id="dashboard">
+  <h2>Espace personnel</h2>
+  <p id="holder"></p>
+  <p class="muted" id="reference"></p>
+  <div class="muted">Solde enregistré</div>
+  <div class="balance" id="balance"></div>
+  <h3>Historique des mouvements</h3>
+  <div style="overflow-x:auto">
+   <table><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Montant</th><th>Solde après</th></tr></thead>
+   <tbody id="movements"></tbody></table>
+  </div>
+  <button class="secondary" id="logout">Se déconnecter</button>
+ </section>
+ <p class="muted">© 2026 — Plateforme de présentation BID. Données de uniquement.</p>
+</main>
+<script>
+const slug=location.pathname.split('/').filter(Boolean).pop();
+const $=id=>document.getElementById(id);
+const money=(cents,currency)=>new Intl.NumberFormat('fr-FR',{style:'currency',currency}).format((cents||0)/100);
+async function request(url,options={}){
+ const response=await fetch(url,{credentials:'same-origin',headers:{'Content-Type':'application/json'},...options});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error||'Une erreur est survenue.');
+ return data;
+}
+function showError(message){$('error').textContent=message;}
+async function loadAccount(){
+ const data=await request('/api/independent-account/me');
+ const a=data.account;
+ $('holder').textContent='Titulaire : '+a.holder;
+ $('reference').textContent='Référence : '+a.reference+' · '+a.bank_name+' · '+a.country;
+ $('balance').textContent=money(a.balance_cents,a.currency);
+ $('movements').replaceChildren();
+ for(const m of data.movements){
+  const tr=document.createElement('tr');
+  [new Date(m.created_at).toLocaleString('fr-FR'),m.kind,m.description,money(m.amount_cents,a.currency),money(m.balance_after_cents,a.currency)].forEach(value=>{
+   const td=document.createElement('td');td.textContent=value;tr.appendChild(td);
+  });
+  $('movements').appendChild(tr);
+ }
+ $('login').style.display='none';$('dashboard').style.display='block';
+}
+(async()=>{
+ try{
+  const bank=await request('/api/independent-bank/'+encodeURIComponent(slug));
+  $('bankName').textContent=bank.bank_name;
+  $('country').textContent=bank.country;
+  try{await loadAccount();}catch(e){}
+ }catch(e){
+  $('bankName').textContent='Page indisponible';
+  $('login').innerHTML='<p>Cette page bancaire  est introuvable ou inactive.</p>';
+ }
+})();
+$('loginForm').addEventListener('submit',async event=>{
+ event.preventDefault();showError('');
+ try{
+  await request('/api/independent-bank/'+encodeURIComponent(slug)+'/login',{
+   method:'POST',body:JSON.stringify({username:$('username').value,password:$('password').value})
+  });
+  $('password').value='';
+  await loadAccount();
+ }catch(e){showError('Identifiant ou mot de passe incorrect, ou compte indisponible.');}
+});
+$('logout').addEventListener('click',async()=>{
+ try{await request('/api/independent-account/logout',{method:'POST',body:'{}'});}
+ finally{$('dashboard').style.display='none';$('login').style.display='block';$('loginForm').reset();}
+});
+</script>
+</body>
+</html>

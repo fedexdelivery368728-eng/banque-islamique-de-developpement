@@ -286,6 +286,43 @@ CREATE TABLE IF NOT EXISTS transfer_tracking(
  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(transfer_type,transfer_id)
 );
 `);
+
+/* BID_REMITTANCE_MODULE_V1 */
+db.exec(`
+CREATE TABLE IF NOT EXISTS remittance (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ reference TEXT NOT NULL UNIQUE,
+ code TEXT NOT NULL UNIQUE,
+ tracking_token TEXT NOT NULL UNIQUE,
+ sender_name TEXT NOT NULL,
+ sender_country TEXT NOT NULL,
+ sender_phone TEXT NOT NULL DEFAULT '',
+ sender_email TEXT NOT NULL DEFAULT '',
+ recipient_name TEXT NOT NULL,
+ recipient_country TEXT NOT NULL,
+ recipient_phone TEXT NOT NULL DEFAULT '',
+ amount_cents INTEGER NOT NULL,
+ currency TEXT NOT NULL,
+ agency_name TEXT NOT NULL DEFAULT 'Point de service fictif',
+ agency_address TEXT NOT NULL DEFAULT 'Adresse d’exemple — non vérifiée',
+ condition_text TEXT NOT NULL DEFAULT '',
+ condition_date TEXT,
+ status TEXT NOT NULL DEFAULT 'créée',
+ created_at TEXT NOT NULL,
+ updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS remittance_history (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ id INTEGER NOT NULL,
+ event_type TEXT NOT NULL,
+ description TEXT NOT NULL,
+ event_date TEXT NOT NULL,
+ FOREIGN KEY(id) REFERENCES remittance(id)
+);
+CREATE INDEX IF NOT EXISTS idx_remittance_history
+ ON remittance_history(id,event_date,id);
+`);
+
 app.set('trust proxy',1);
 app.use(express.json({ limit: '20mb' }));
 app.use(session({
@@ -6667,6 +6704,203 @@ app.post('/api/independent-account/logout',(req,res)=>{
   });
 });
 
+
+
+/* BID_REMITTANCE_MODULE_V1 — routes isolées */
+const REMITTANCE_COUNTRIES_V1 = [
+ 'Maroc','Cameroun','France','Émirats arabes unis','Canada',
+ 'États-Unis','Israël','Royaume-Uni','Îles Caïmans',
+ 'Arabie saoudite','Qatar'
+];
+const REMITTANCE_CURRENCIES_V1 = [
+ 'USD','EUR','CAD','MAD','XAF','AED','ILS','GBP','KYD','SAR','QAR'
+];
+const RemittanceRandom = (bytes=16) =>
+ crypto.randomBytes(bytes).toString('hex');
+const RemittanceEscape = value => String(value ?? '').replace(
+ /[&<>"']/g, ch => ({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+ })[ch]
+);
+
+app.post('/api/admin/remittances',adminAuth,(req,res)=>{
+ try {
+  const b=req.body||{};
+  const required=['sender_name','sender_country','recipient_name','recipient_country','currency'];
+  for(const key of required){
+   if(!String(b[key]||'').trim()) return res.status(400).json({error:'MISSING_'+key.toUpperCase()});
+  }
+  if(!REMITTANCE_COUNTRIES_V1.includes(String(b.sender_country)) ||
+     !REMITTANCE_COUNTRIES_V1.includes(String(b.recipient_country)))
+   return res.status(400).json({error:'INVALID_COUNTRY'});
+  if(!REMITTANCE_CURRENCIES_V1.includes(String(b.currency)))
+   return res.status(400).json({error:'INVALID_CURRENCY'});
+  const amount=Number(b.amount);
+  if(!Number.isFinite(amount)||amount<=0||amount>100000000)
+   return res.status(400).json({error:'INVALID_AMOUNT'});
+  const amountCents=Math.round(amount*100);
+  const reference='SIM-'+Date.now().toString(36).toUpperCase()+'-'RemittanceRandom(3).toUpperCase();
+  const code='RemittanceRandom(5).toUpperCase();
+  const token=RemittanceRandom(24);
+  const timestamp=now();
+  const result=db.prepare(`
+   INSERT INTO remittance_simulations
+   (reference,code,tracking_token,sender_name,sender_country,sender_phone,
+    sender_email,recipient_name,recipient_country,recipient_phone,amount_cents,
+    currency,agency_name,agency_address,condition_text,condition_date,status,created_at,updated_at)
+   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+  `).run(
+   reference,code,token,String(b.sender_name).trim(),String(b.sender_country),
+   String(b.sender_phone||'').trim(),String(b.sender_email||'').trim(),
+   String(b.recipient_name).trim(),String(b.recipient_country),
+   String(b.recipient_phone||'').trim(),amountCents,String(b.currency),
+   String(b.agency_name||'Point de service').trim(),
+   String(b.agency_address||'Adresse d’exemple — non vérifiée').trim(),
+   String(b.condition_text||'').trim(),b.condition_date||null,
+   'Simulation créée',timestamp,timestamp
+  );
+  db.prepare(`
+   INSERT INTO remittance_history(id,event_type,description,event_date)
+   VALUES (?,?,?,?)
+  `).run(result.lastInsertRowid,'creation',
+   'Création de la simulation. Aucune opération financière réelle.',timestamp);
+  res.status(201).json({
+   ok:true,id:result.lastInsertRowid,reference,code:code,
+   tracking_url:`${PUBLIC_BASE_URL}/simulation-transfert/${token}`,
+   notice:'Simulation sans valeur de transfert.'
+  });
+ } catch(error) {
+  console.error('[ REMITTANCE CREATE]',error);
+  res.status(500).json({error:'SIMULATION_CREATE_FAILED'});
+ }
+});
+
+app.get('/api/admin/remittances',adminAuth,(req,res)=>{
+ const rows=db.prepare(`
+  SELECT * FROM remittance ORDER BY id DESC
+ `).all();
+ res.json({ok:true,simulations:rows});
+});
+
+app.get('/api/admin/remittances/:id/history',adminAuth,(req,res)=>{
+ const row=db.prepare('SELECT id FROM remittance WHERE id=?')
+  .get(Number(req.params.id));
+ if(!row)return res.status(404).json({error:'NOT_FOUND'});
+ const history=db.prepare(`
+  SELECT event_type,description,event_date
+  FROM remittance_history WHERE_id=?
+  ORDER BY event_date DESC,id DESC
+ `).all(row.id);
+ res.json({ok:true,history});
+});
+
+app.patch('/api/admin/remittances/:id',adminAuth,(req,res)=>{
+ try {
+  const id=Number(req.params.id);
+  const current=db.prepare('SELECT * FROM_remittance_WHERE id=?').get(id);
+  if(!current)return res.status(404).json({error:'NOT_FOUND'});
+  const b=req.body||{};
+  const allowed=['créée','en cours','Suspendue','Clôturée'];
+  const status=b.status===undefined?current.status:String(b.status);
+  if(!allowed.includes(status))return res.status(400).json({error:'INVALID_STATUS'});
+  const condition=b.condition_text===undefined?current.condition_text:String(b.condition_text).slice(0,2000);
+  const conditionDate=b.condition_date===undefined?current.condition_date:(b.condition_date||null);
+  const timestamp=now();
+  db.prepare(`
+   UPDATE_remittance
+   SET status=?,condition_text=?,condition_date=?,updated_at=?
+   WHERE id=?
+  `).run(status,condition,conditionDate,timestamp,id);
+  const addHistory=db.prepare(`
+   INSERT INTO_remittance_history(id,event_type,description,event_date)
+   VALUES (?,?,?,?)
+  `);
+  if(status!==current.status)
+   addHistory.run(id,'status',`Statut  : ${status}`,timestamp);
+  if(condition!==current.condition_text || conditionDate!==current.condition_date)
+   addHistory.run(id,'condition',`Condition  mise à jour : ${condition||'Aucune'}${conditionDate?' — Date : '+conditionDate:''}`,timestamp);
+  res.json({ok:true});
+ } catch(error) {
+  console.error('[REMITTANCE UPDATE]',error);
+  res.status(500).json({error:'UPDATE_FAILED'});
+ }
+});
+
+app.get('/api/admin/remittances/:id/pdf',adminAuth,(req,res)=>{
+ const row=db.prepare('SELECT * FROM remittance_WHERE id=?')
+  .get(Number(req.params.id));
+ if(!row)return res.status(404).json({error:'NOT_FOUND'});
+ res.setHeader('Content-Type','application/pdf');
+ res.setHeader('Content-Disposition',`attachment; filename="-${row.reference}.pdf"`);
+ const doc=new PDFDocument({size:'A4',margin:48});
+ doc.pipe(res);
+ doc.fontSize(22).fillColor('#243b53').text('TRANSFERT INTERNATIONAL');
+ doc.moveDown(0.5);
+ doc.fontSize(13).fillColor('#b42318')
+  .text('VALEUR DE TRANSFERT WESTERN UNION',{align:'center'});
+ doc.moveDown();
+ doc.fontSize(11).fillColor('#222');
+ doc.text(`Référence : ${row.reference}`);
+ doc.text(`Code : ${row.code}`);
+ doc.text(`Date de création : ${row.created_at}`);
+ doc.moveDown();
+ doc.fontSize(15).text('Expéditeur');
+ doc.fontSize(11).text(`Nom : ${row.sender_name}`);
+ doc.text(`Pays : ${row.sender_country}`);
+ doc.text(`Téléphone : ${row.sender_phone||'Non renseigné'}`);
+ doc.text(`Courriel : ${row.sender_email||'Non renseigné'}`);
+ doc.moveDown();
+ doc.fontSize(15).text('Bénéficiaire');
+ doc.fontSize(11).text(`Nom : ${row.recipient_name}`);
+ doc.text(`Pays : ${row.recipient_country}`);
+ doc.text(`Téléphone : ${row.recipient_phone||'Non renseigné'}`);
+ doc.moveDown();
+ doc.fontSize(15).text('Données');
+ doc.fontSize(11).text(`Montant indicatif : ${(row.amount_cents/100).toFixed(2)} ${row.currency}`);
+ doc.text(`Point de service : ${row.agency_name}`);
+ doc.text(`Adresse : ${row.agency_address}`);
+ doc.text(`Statut : ${row.status}`);
+ doc.text(`Condition : ${row.condition_text||'Aucune'}`);
+ doc.text(`Date de condition : ${row.condition_date||'Non définie'}`);
+ doc.moveDown(2);
+ doc.fontSize(12).fillColor('#b42318')
+  .text('DOCUMENT. Aucun fonds n’a été envoyé, reçu ou mis à disposition. Ce document constitue  une preuve de paiement et une confirmation de transfert. Service affilié à Western Union.',{align:'justify'});
+ doc.end();
+});
+
+app.get('/api/remittances/:token',(req,res)=>{
+ const row=db.prepare(`
+  SELECT reference,sender_name,sender_country,recipient_name,recipient_country,
+   amount_cents,currency,agency_name,agency_address,condition_text,
+   condition_date,status,created_at,updated_at
+  FROM remittance_simulations WHERE tracking_token=?
+ `).get(String(req.params.token));
+ if(!row)return res.status(404).json({error:'NOT_FOUND'});
+ const history=db.prepare(`
+  SELECT event_type,description,event_date FROM remittance_history
+  WHERE id=(SELECT id FROM remittance_ WHERE tracking_token=?)
+  ORDER BY event_date DESC,id DESC
+ `).all(String(req.params.token));
+ res.json({ok:true:row,history,
+  notice:'uniquement. transfert  effectué.'});
+});
+
+app.get('/transfert/:token',(req,res)=>{
+ const row=db.prepare(`
+  SELECT reference,sender_name,sender_country,recipient_name,recipient_country,
+   amount_cents,currency,condition_text,condition_date,status,created_at
+  FROM remittance_simulations WHERE tracking_token=?
+ `).get(String(req.params.token));
+ if(!row)return res.status(404).send('introuvable.');
+ const history=db.prepare(`
+  SELECT description,event_date FROM remittance_history
+  WHERE simulation_id=(SELECT id FROM remittance WHERE tracking_token=?)
+  ORDER BY event_date DESC,id DESC
+ `).all(String(req.params.token));
+ const e=RemittanceEscape;
+ const items=history.map(x=>`<li><strong>${e(x.event_date)}</strong><br>${e(x.description)}</li>`).join('');
+ res.type('html').send(`<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Suivi</title><body style="font-family:Arial,sans-serif;max-width:760px;margin:35px auto;padding:20px;color:#243b53"><header style="padding:18px;background:#fff1f0;border:2px solid #b42318;border-radius:12px;color:#b42318;font-weight:bold;text-align:center"> VALEUR DE TRANSFERT WESTERN UNION</header><h1>Suivi</h1><p><b>Référence :</b> ${e(row.reference)}</p><p><b>Statut :</b> ${e(row.status)}</p><p><b>Expéditeur :</b> ${e(row.sender_name)} — ${e(row.sender_country)}</p><p><b>Bénéficiaire :</b> ${e(row.recipient_name)} — ${e(row.recipient_country)}</p><p><b>Montant indicatif :</b> ${(row.amount_cents/100).toFixed(2)} ${e(row.currency)}</p><p><b>Condition :</b> ${e(row.condition_text||'Aucune')}</p><p><b>Date de condition :</b> ${e(row.condition_date||'Non définie')}</p><h2>Historique</h2><ol>${items||'<li>Aucun événement.</li>'}</ol><p style="margin-top:30px;color:#b42318;font-weight:bold">Page. Aucun fonds n’a été envoyé, reçu ou mis à disposition. Service affilié à Western Union.</p></body></html>`);
+});
 
 app.get('*',(req,res)=>{
   res.sendFile(path.join(__dirname,'index.html'));

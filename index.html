@@ -1207,7 +1207,7 @@ button.primary:hover,
 }
 
 
-/* PAGE D'ACCUEIL PUBLIQUE — PROJET DE SIMULATION */
+/* PAGE D'ACCUEIL PUBLIQUE — ENVIRONNEMENT DE DÉMONSTRATION */
 .public-home{
   max-width:1100px;
   margin:34px auto 55px;
@@ -1468,8 +1468,8 @@ body:has(#publicHome[style*="display: none"])>header{display:flex}
     <div class="pub-section-label">03 — SERVICES DE LA PLATEFORME</div>
     <div class="pub-section-heading"><div><h2>Explorez les <em>espaces disponibles.</em></h2></div><p>Retrouvez les rubriques principales et découvrez leur utilité au sein de l’interface.</p></div>
     <div class="pub-space-grid">
-      <article class="pub-space-card"><div class="pub-space-icon">↗</div><div class="pub-space-tag">ACCÈS PERSONNEL</div><h3>Espace client</h3><p>Un espace de navigation qui présente les informations du profil et les différentes rubriques accessibles après connexion.</p><button type="button" onclick="showClientLogin()">Découvrir l’espace <span>→</span></button></article>
-      <article class="pub-space-card"><div class="pub-space-icon">▤</div><div class="pub-space-tag">CONSULTATION</div><h3>Suivi des opérations</h3><p>Une rubrique de consultation permettant de visualiser les références, les dates et les statuts des opérations simulées affichées.</p><button type="button" onclick="showClientLogin()">Consulter la rubrique <span>→</span></button></article>
+      <article class="pub-space-card"><div class="pub-space-icon">↗</div><div class="pub-space-tag">ACCÈS PERSONNEL</div><h3>Espace client</h3><p>Un espace de navigation qui présente les informations du profil et les rubriques accessibles après connexion.</p><button type="button" onclick="showClientLogin()">Découvrir l’espace <span>→</span></button></article>
+      <article class="pub-space-card"><div class="pub-space-icon">▤</div><div class="pub-space-tag">CONSULTATION</div><h3>Suivi des opérations</h3><p>Une rubrique de consultation permettant de visualiser les références, les dates et les statuts des opérations de test affichées.</p><button type="button" onclick="showClientLogin()">Consulter la rubrique <span>→</span></button></article>
       <article class="pub-space-card"><div class="pub-space-icon">◎</div><div class="pub-space-tag">PARAMÈTRES</div><h3>Gestion du profil</h3><p>Un espace consacré à la consultation des informations de profil et à la découverte des paramètres disponibles dans l’interface.</p><button type="button" onclick="showClientLogin()">Gérer le profil <span>→</span></button></article>
     </div>
   </section>
@@ -2384,7 +2384,7 @@ fakeMoney:"يتم عرض رصيدك بعملة حسابك.",
 quick:"إجراءات سريعة",
 credit:"إضافة 1000 دولار افتراضي",
 newTransfer:"تحويل جديد",
-Transfer:"التحويلات تبقى داخل نظام العرض التجريبي.",
+Transfer:"التحويلات المعروضة لأغراض الاختبار فقط ولا تمثل عمليات مصرفية حقيقية.",
 send:"إرسال",
 add:"إضافة مستفيد",
 operation:"العملية",
@@ -2441,7 +2441,7 @@ const PUBLIC_TEXT={
     noticeTitle:"À propos de cette plateforme",notice:"Ce site est un projet indépendant de présentation. Il n’est pas le site officiel de la Banque Islamique de Développement et ne propose aucun service bancaire réel. N’utilisez pas de données personnelles ou financières réelles.",
     aboutLabel:"01 — PRÉSENTATION",aboutTitle:"Une vision tournée vers les <em>opportunités</em> et le progrès.",aboutP:["Cette plateforme présente une vision générale du développement économique et social, de la coopération et de l’innovation. Elle propose un parcours de découverte structuré pour mieux comprendre les thèmes abordés et les outils numériques illustrés.","Son organisation met en avant l’accès à l’information, la clarté des parcours et une expérience de navigation simple, sur ordinateur comme sur mobile."],aboutLink:"Explorer les axes de présentation",
     pillarsLabel:"02 — DOMAINES D’INTÉRÊT",pillarsTitle:"Des priorités qui façonnent <em>l’avenir.</em>",pillarsDesc:"Quelques grands thèmes mis en valeur dans cette présentation.",pillars:[ ["Développement humain","Mettre en lumière l’accès aux connaissances, aux compétences et aux possibilités de progrès social."],["Infrastructures durables","Présenter les enjeux liés aux infrastructures, à la résilience et à la croissance à long terme."],["Innovation & coopération","Explorer le rôle des partenariats, des nouvelles technologies et du partage des connaissances."] ],
-    spacesLabel:"03 — SERVICES DE LA PLATEFORME",spacesTitle:"Explorez les <em>espaces disponibles.</em>",spacesDesc:"Retrouvez les rubriques principales et découvrez leur utilité au sein de l’interface.",spaces:[ ["ACCÈS PERSONNEL","Espace client","Un espace de navigation qui présente les informations du profil et les différentes rubriques accessibles après connexion.","Découvrir l’espace"],["CONSULTATION","Suivi des opérations","Une rubrique de consultation permettant de visualiser les références, les dates et les statuts des opérations simulées affichées.","Consulter la rubrique"],["PARAMÈTRES","Gestion du profil","Un espace consacré à la consultation des informations de profil et à la découverte des paramètres disponibles dans l’interface.","Gérer le profil"] ],
+    spacesLabel:"03 — SERVICES DE LA PLATEFORME",spacesTitle:"Explorez les <em>espaces disponibles.</em>",spacesDesc:"Retrouvez les rubriques principales et découvrez leur utilité au sein de l’interface.",spaces:[ ["ACCÈS PERSONNEL","Espace client","Un espace de navigation qui présente les informations du profil et les rubriques accessibles après connexion.","Découvrir l’espace"],["CONSULTATION","Suivi des opérations","Une rubrique de consultation permettant de visualiser les références, les dates et les statuts des opérations de test affichées.","Consulter la rubrique"],["PARAMÈTRES","Gestion du profil","Un espace consacré à la consultation des informations de profil et à la découverte des paramètres disponibles dans l’interface.","Gérer le profil"] ],
     ctaLabel:"04 — ACCÈS À LA PLATEFORME",ctaTitle:"Découvrez une expérience numérique <em>structurée et accessible.</em>",ctaDesc:"Accédez à l’interface pour parcourir les espaces et les fonctionnalités présentés.",ctaButton:"Ouvrir l’espace client",
     footerSmall:"Page indépendante de présentation",footerLinks:["À propos","Domaines d’intérêt","Espaces","Contact","Espace client"],contactTitle:"Contacts de la plateforme",contactLabels:["Adresse d’envoi","Assistance","Service client","Administration"],legal:"© 2026 — Plateforme  de présentation."
   },
@@ -3415,10 +3415,10 @@ async function copyRib(){
 
     alert(
       lang==="ar"
-      ?"تم نسخ RIB التجريبي"
+      ?"تم نسخ رقم RIB للاختبار"
       :lang==="en"
       ?"RIB copied"
-      :"RIB de simulation copié"
+      :"RIB de test copié"
     );
 
   }catch(e){
