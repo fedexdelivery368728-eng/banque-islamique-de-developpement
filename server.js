@@ -313,14 +313,14 @@ CREATE TABLE IF NOT EXISTS remittance (
 );
 CREATE TABLE IF NOT EXISTS remittance_history (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
- id INTEGER NOT NULL,
+ remittance_id INTEGER NOT NULL,
  event_type TEXT NOT NULL,
  description TEXT NOT NULL,
  event_date TEXT NOT NULL,
- FOREIGN KEY(id) REFERENCES remittance(id)
+ FOREIGN KEY(remittance_id) REFERENCES remittance(id)
 );
 CREATE INDEX IF NOT EXISTS idx_remittance_history
- ON remittance_history(id,event_date,id);
+ ON remittance_history(remittance_id,event_date,id);
 `);
 
 app.set('trust proxy',1);
@@ -6744,7 +6744,7 @@ app.post('/api/admin/remittances',adminAuth,(req,res)=>{
   const token=RemittanceRandom(24);
   const timestamp=now();
   const result=db.prepare(`
-   INSERT INTO remittance_simulations
+   INSERT INTO remittance
    (reference,code,tracking_token,sender_name,sender_country,sender_phone,
     sender_email,recipient_name,recipient_country,recipient_phone,amount_cents,
     currency,agency_name,agency_address,condition_text,condition_date,status,created_at,updated_at)
@@ -6760,13 +6760,13 @@ app.post('/api/admin/remittances',adminAuth,(req,res)=>{
    'Simulation créée',timestamp,timestamp
   );
   db.prepare(`
-   INSERT INTO remittance_history(id,event_type,description,event_date)
+   INSERT INTO remittance_history(remittance_id,event_type,description,event_date)
    VALUES (?,?,?,?)
   `).run(result.lastInsertRowid,'creation',
    'Création de la simulation. Aucune opération financière réelle.',timestamp);
   res.status(201).json({
    ok:true,id:result.lastInsertRowid,reference,code:code,
-   tracking_url:`${PUBLIC_BASE_URL}/simulation-transfert/${token}`,
+   tracking_url:`${PUBLIC_BASE_URL}/transfert/${token}`,
    notice:'Simulation sans valeur de transfert.'
   });
  } catch(error) {
@@ -6788,7 +6788,7 @@ app.get('/api/admin/remittances/:id/history',adminAuth,(req,res)=>{
  if(!row)return res.status(404).json({error:'NOT_FOUND'});
  const history=db.prepare(`
   SELECT event_type,description,event_date
-  FROM remittance_history WHERE_id=?
+  FROM remittance_history WHERE remittance_id=?
   ORDER BY event_date DESC,id DESC
  `).all(row.id);
  res.json({ok:true,history});
@@ -6797,22 +6797,22 @@ app.get('/api/admin/remittances/:id/history',adminAuth,(req,res)=>{
 app.patch('/api/admin/remittances/:id',adminAuth,(req,res)=>{
  try {
   const id=Number(req.params.id);
-  const current=db.prepare('SELECT * FROM_remittance_WHERE id=?').get(id);
+  const current=db.prepare('SELECT * FROM remittance WHERE id=?').get(id);
   if(!current)return res.status(404).json({error:'NOT_FOUND'});
   const b=req.body||{};
-  const allowed=['créée','en cours','Suspendue','Clôturée'];
+  const allowed=['Simulation créée','En cours','Suspendue','Clôturée'];
   const status=b.status===undefined?current.status:String(b.status);
   if(!allowed.includes(status))return res.status(400).json({error:'INVALID_STATUS'});
   const condition=b.condition_text===undefined?current.condition_text:String(b.condition_text).slice(0,2000);
   const conditionDate=b.condition_date===undefined?current.condition_date:(b.condition_date||null);
   const timestamp=now();
   db.prepare(`
-   UPDATE_remittance
+   UPDATE remittance
    SET status=?,condition_text=?,condition_date=?,updated_at=?
    WHERE id=?
   `).run(status,condition,conditionDate,timestamp,id);
   const addHistory=db.prepare(`
-   INSERT INTO_remittance_history(id,event_type,description,event_date)
+   INSERT INTO remittance_history(remittance_id,event_type,description,event_date)
    VALUES (?,?,?,?)
   `);
   if(status!==current.status)
@@ -6827,7 +6827,7 @@ app.patch('/api/admin/remittances/:id',adminAuth,(req,res)=>{
 });
 
 app.get('/api/admin/remittances/:id/pdf',adminAuth,(req,res)=>{
- const row=db.prepare('SELECT * FROM remittance_WHERE id=?')
+ const row=db.prepare('SELECT * FROM remittance WHERE id=?')
   .get(Number(req.params.id));
  if(!row)return res.status(404).json({error:'NOT_FOUND'});
  res.setHeader('Content-Type','application/pdf');
@@ -6837,7 +6837,7 @@ app.get('/api/admin/remittances/:id/pdf',adminAuth,(req,res)=>{
  doc.fontSize(22).fillColor('#243b53').text('TRANSFERT INTERNATIONAL');
  doc.moveDown(0.5);
  doc.fontSize(13).fillColor('#b42318')
-  .text('VALEUR DE TRANSFERT WESTERN UNION',{align:'center'});
+  .text('SIMULATION — SANS VALEUR DE TRANSFERT WESTERN UNION',{align:'center'});
  doc.moveDown();
  doc.fontSize(11).fillColor('#222');
  doc.text(`Référence : ${row.reference}`);
@@ -6864,7 +6864,7 @@ app.get('/api/admin/remittances/:id/pdf',adminAuth,(req,res)=>{
  doc.text(`Date de condition : ${row.condition_date||'Non définie'}`);
  doc.moveDown(2);
  doc.fontSize(12).fillColor('#b42318')
-  .text('DOCUMENT. Aucun fonds n’a été envoyé, reçu ou mis à disposition. Ce document constitue  une preuve de paiement et une confirmation de transfert. Service affilié à Western Union.',{align:'justify'});
+  .text('DOCUMENT DE SIMULATION UNIQUEMENT. Aucun transfert réel n’a été effectué. Aucun fonds n’a été envoyé, reçu ou mis à disposition. Ce document n’est ni une preuve de paiement, ni une confirmation de transfert. Ce service n’est pas affilié à Western Union.',{align:'justify'});
  doc.end();
 });
 
@@ -6873,12 +6873,12 @@ app.get('/api/remittances/:token',(req,res)=>{
   SELECT reference,sender_name,sender_country,recipient_name,recipient_country,
    amount_cents,currency,agency_name,agency_address,condition_text,
    condition_date,status,created_at,updated_at
-  FROM remittance_simulations WHERE tracking_token=?
+  FROM remittance WHERE tracking_token=?
  `).get(String(req.params.token));
  if(!row)return res.status(404).json({error:'NOT_FOUND'});
  const history=db.prepare(`
   SELECT event_type,description,event_date FROM remittance_history
-  WHERE id=(SELECT id FROM remittance_ WHERE tracking_token=?)
+  WHERE remittance_id=(SELECT id FROM remittance WHERE tracking_token=?)
   ORDER BY event_date DESC,id DESC
  `).all(String(req.params.token));
  res.json({ok:true,row,history,
@@ -6889,12 +6889,12 @@ app.get('/transfert/:token',(req,res)=>{
  const row=db.prepare(`
   SELECT reference,sender_name,sender_country,recipient_name,recipient_country,
    amount_cents,currency,condition_text,condition_date,status,created_at
-  FROM remittance_simulations WHERE tracking_token=?
+  FROM remittance WHERE tracking_token=?
  `).get(String(req.params.token));
  if(!row)return res.status(404).send('introuvable.');
  const history=db.prepare(`
   SELECT description,event_date FROM remittance_history
-  WHERE simulation_id=(SELECT id FROM remittance WHERE tracking_token=?)
+  WHERE remittance_id=(SELECT id FROM remittance WHERE tracking_token=?)
   ORDER BY event_date DESC,id DESC
  `).all(String(req.params.token));
  const e=RemittanceEscape;
