@@ -6739,7 +6739,7 @@ app.post('/api/admin/remittances',adminAuth,(req,res)=>{
   if(!Number.isFinite(amount)||amount<=0||amount>100000000)
    return res.status(400).json({error:'INVALID_AMOUNT'});
   const amountCents=Math.round(amount*100);
-  const reference='SIM-'+Date.now().toString(36).toUpperCase()+'-'RemittanceRandom(3).toUpperCase();
+  const reference='SIM-'+Date.now().toString(36).toUpperCase()+'-'+RemittanceRandom(3).toUpperCase();
   const code='RemittanceRandom(5).toUpperCase();
   const token=RemittanceRandom(24);
   const timestamp=now();
