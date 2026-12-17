@@ -2423,11 +2423,14 @@ passwordChangeError:"تعذر تغيير كلمة المرور. حاول مرة 
 
 };
 
-const tr=k=>T[lang][k]||k;
+const tr=k=>{
+  const aliases={Money:"fakeMoney",Transfer:"fakeTransfer"};
+  return T[lang][k] || T[lang][aliases[k]] || k;
+};
 
 const money=(v,currency="USD")=>
   new Intl.NumberFormat(
-    lang==="ar" ? "ar-AE" : "fr-FR",
+    lang==="ar" ? "ar-AE" : lang==="en" ? "en-US" : "fr-FR",
     {
       style:"currency",
       currency:currency
@@ -2499,9 +2502,22 @@ function setLanguage(l){
   setList(".pub-footer-links a",t.footerLinks); setText(".pub-contact h3",t.contactTitle); setList(".pub-contact-item span",t.contactLabels); setText(".pub-footer>p",t.legal);
   document.querySelectorAll("#language,.pub-language").forEach(e=>e.value=lang);
   document.querySelectorAll("[data-k]").forEach(e=>e.textContent=tr(e.dataset.k));
-  const bankName=document.getElementById("clientBankName"), bankAddress=document.getElementById("clientBankAddress");
-  if(bankName) bankName.textContent=tr("bankDisplayName");
-  if(bankAddress) bankAddress.textContent=tr("bankDisplayAddress");
+  const clientIsUae =
+    String(me?.bank_country || "").toUpperCase() === "AE" ||
+    String(me?.rib?.iban || me?.iban || "").toUpperCase().replace(/\s/g, "").startsWith("AE");
+
+  const bankName=document.getElementById("clientBankName");
+  const bankAddress=document.getElementById("clientBankAddress");
+
+  if(bankName) bankName.textContent = clientIsUae
+    ? (lang==="ar" ? "بنك دبي الإسلامي" : "Dubai Islamic Bank (DIB)")
+    : tr("bankDisplayName");
+
+  if(bankAddress) bankAddress.textContent = clientIsUae
+    ? (lang==="ar"
+        ? "مبنى المقر الرئيسي 2، شارع آل مكتوم، مقابل دناتا، ديرة، ص.ب. 1080، دبي، الإمارات العربية المتحدة"
+        : "Head Office Building 2, Al Maktoum Road, Opposite DNATA, Deira, P.O. Box 1080, Dubai, United Arab Emirates")
+    : tr("bankDisplayAddress");
   const accountTab=document.querySelector('.tabs button[onclick*="myAccount"]');
   if(accountTab) accountTab.textContent=tr("myAccount");
 }
@@ -2915,8 +2931,8 @@ account.textContent =
   const bankAddress = document.getElementById("clientBankAddress");
   if (bankAddress) bankAddress.textContent = isUaeAccount
     ? (lang === "ar"
-        ? "68 شارع آل مكتوم، بور سعيد، ديرة، ص.ب. 1080، دبي، الإمارات العربية المتحدة"
-        : "68 Al Maktoum Road, Port Saeed, Deira, P.O. Box 1080, Dubai, United Arab Emirates")
+        ? "مبنى المقر الرئيسي 2، شارع آل مكتوم، مقابل دناتا، ديرة، ص.ب. 1080، دبي، الإمارات العربية المتحدة"
+        : "Head Office Building 2, Al Maktoum Road, Opposite DNATA, Deira, P.O. Box 1080, Dubai, United Arab Emirates")
     : tr("bankDisplayAddress");
 
       document.getElementById("clientBankCode").textContent =

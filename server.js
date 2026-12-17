@@ -323,6 +323,68 @@ CREATE INDEX IF NOT EXISTS idx_remittance_history
  ON remittance_history(remittance_id,event_date,id);
 `);
 
+/* BID_DOCUMENTARY_CREDIT_MODULE_V1 */
+db.exec(`
+CREATE TABLE IF NOT EXISTS documentary_credits (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ reference TEXT NOT NULL UNIQUE,
+ country TEXT NOT NULL DEFAULT '',
+ language TEXT NOT NULL DEFAULT 'fr',
+
+ issuer_bank TEXT NOT NULL DEFAULT '',
+ issuer_address TEXT NOT NULL DEFAULT '',
+ issuer_bic TEXT NOT NULL DEFAULT '',
+ issuer_branch TEXT NOT NULL DEFAULT '',
+
+ applicant_name TEXT NOT NULL DEFAULT '',
+ beneficiary_name TEXT NOT NULL DEFAULT '',
+ applicant_bank TEXT NOT NULL DEFAULT '',
+ beneficiary_bank TEXT NOT NULL DEFAULT '',
+
+ amount REAL NOT NULL DEFAULT 0,
+ currency TEXT NOT NULL DEFAULT 'USD',
+ issue_date TEXT NOT NULL DEFAULT '',
+ expiry_date TEXT NOT NULL DEFAULT '',
+ presentation_place TEXT NOT NULL DEFAULT '',
+
+ goods_description TEXT NOT NULL DEFAULT '',
+ required_documents TEXT NOT NULL DEFAULT '',
+ terms_conditions TEXT NOT NULL DEFAULT '',
+
+ approval_name TEXT NOT NULL DEFAULT '',
+ approval_reference TEXT NOT NULL DEFAULT '',
+
+ status TEXT NOT NULL DEFAULT 'BROUILLON',
+ created_at TEXT NOT NULL,
+ updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS documentary_credit_history (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ credit_id INTEGER NOT NULL,
+ event_type TEXT NOT NULL,
+ description TEXT NOT NULL,
+ event_date TEXT NOT NULL,
+ FOREIGN KEY(credit_id)
+   REFERENCES documentary_credits(id)
+   ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_documentary_credit_history
+ ON documentary_credit_history(credit_id,event_date,id);
+`);
+
+// Jeton public de vérification LC : migration sans suppression des dossiers.
+const lcColumns = db.prepare("PRAGMA table_info(documentary_credits)").all();
+if (!lcColumns.some(column => column.name === 'verification_token')) {
+ db.exec("ALTER TABLE documentary_credits ADD COLUMN verification_token TEXT NOT NULL DEFAULT ''");
+}
+db.prepare(`
+ UPDATE documentary_credits
+ SET verification_token=lower(hex(randomblob(24)))
+ WHERE verification_token=''
+`).run();
+
 app.set('trust proxy',1);
 app.use(express.json({ limit: '20mb' }));
 app.use(session({
@@ -1125,7 +1187,7 @@ async function generateExternalTransferPdf(transfer, sourceUser, lang='fr', opti
   };
   const isDubai=/^(ae|uae)$/.test(originCountry)||/dubai|dubaï|emirates|émirats|united arab emirates|الإمارات/.test(originCountry);
   const accent=isDubai?'#b28a45':'#087f68', pale=isDubai?'#f5efe3':'#e8f2ee';
-  const issuerDefaults=isDubai?{bank:'Dubai Islamic Bank (DIB)',address:'68 Al Maktoum Road, Port Saeed, Deira, P.O. Box 1080, Dubai, United Arab Emirates',bic:'DUIBAEAD',country:'Émirats arabes unis'}:{bank:'Banque Islamique de Développement',address:'10, Avenue du Développement, Casablanca, Maroc',bic:'ISLDMAMC',country:'Maroc'};
+  const issuerDefaults=isDubai?{bank:'Dubai Islamic Bank (DIB)',address:'Head Office Building 2, Al Maktoum Road, Opposite DNATA, Deira, P.O. Box 1080, Dubai, United Arab Emirates',bic:'DUIBAEAD',country:'Émirats arabes unis'}:{bank:'Banque Islamique de Développement',address:'10, Avenue du Développement, Casablanca, Maroc',bic:'ISLDMAMC',country:'Maroc'};
   const doc=new PDFDocument({size:'A4',margin:28});
   // Filigrane visible pour éviter toute confusion avec une attestation bancaire officielle.
   doc.save();
@@ -3712,7 +3774,7 @@ const currency=
       },
       AE:{
         country:'Émirats arabes unis (Dubaï)',
-        address:'68 Al Maktoum Road, Port Saeed, Deira, P.O. Box 1080, Dubai, United Arab Emirates'
+        address:'Head Office Building 2, Al Maktoum Road, Opposite DNATA, Deira, P.O. Box 1080, Dubai, United Arab Emirates'
       }
     };
 
@@ -4196,7 +4258,7 @@ app.post('/api/admin/external-transfers',adminAuth,(req,res)=>{
       )).trim();
       senderBankAddress=String(req.body.issuerBankAddress||(
         sourceIsDubai
-          ? 'Head Office Building 2, Al Maktoum Road, Deira, Dubai, United Arab Emirates'
+          ? 'Head Office Building 2, Al Maktoum Road, Opposite DNATA, Deira, P.O. Box 1080, Dubai, United Arab Emirates'
           : '10, Avenue du Développement, Casablanca, Maroc'
       )).trim();
       senderBankBic=String(req.body.issuerBankBic||'').trim();
@@ -6867,6 +6929,460 @@ app.get('/api/admin/remittances/:id/pdf',adminAuth,(req,res)=>{
   .text('DOCUMENT DE SIMULATION UNIQUEMENT. Aucun transfert réel n’a été effectué. Aucun fonds n’a été envoyé, reçu ou mis à disposition. Ce document n’est ni une preuve de paiement, ni une confirmation de transfert. Ce service n’est pas affilié à Western Union.',{align:'justify'});
  doc.end();
 });
+
+
+/* BID_DOCUMENTARY_CREDIT_MODULE_V1 — ADMIN API */
+
+const LC_STATUSES_V1 = [
+ 'BROUILLON',
+ 'EN_REVISION',
+ 'APPROUVE_INTERNE',
+ 'REFUSE',
+ 'ARCHIVE'
+];
+
+const LC_FIELDS_V1 = [
+ 'country','language',
+ 'issuer_bank','issuer_address','issuer_bic','issuer_branch',
+ 'applicant_name','beneficiary_name',
+ 'applicant_bank','beneficiary_bank',
+ 'currency','issue_date','expiry_date','presentation_place',
+ 'goods_description','required_documents','terms_conditions',
+ 'approval_name','approval_reference'
+];
+
+const LC_REFERENCE_V1 = () =>
+ 'LC-' + new Date().getFullYear() + '-' +
+ crypto.randomBytes(5).toString('hex').toUpperCase();
+
+app.post('/api/admin/documentary-credits',adminAuth,(req,res)=>{
+ try {
+  const b=req.body||{};
+  const required=['issuer_bank','applicant_name','beneficiary_name','currency'];
+
+  for(const key of required){
+   if(!String(b[key]||'').trim())
+    return res.status(400).json({error:'MISSING_'+key.toUpperCase()});
+  }
+
+  const amount=Number(b.amount);
+  if(!Number.isFinite(amount)||amount<=0||amount>100000000000)
+   return res.status(400).json({error:'INVALID_AMOUNT'});
+
+  const currency=String(b.currency).trim().toUpperCase();
+  if(!/^[A-Z]{3}$/.test(currency))
+   return res.status(400).json({error:'INVALID_CURRENCY'});
+
+  const timestamp=now();
+  const reference=LC_REFERENCE_V1();
+  const verificationToken=crypto.randomBytes(24).toString('hex');
+
+  const values=LC_FIELDS_V1.map(key=>
+   String(b[key]??'').trim().slice(0,10000)
+  );
+
+  const columns=LC_FIELDS_V1.join(',');
+  const placeholders=LC_FIELDS_V1.map(()=>'?').join(',');
+
+  const result=db.prepare(`
+   INSERT INTO documentary_credits
+   (reference,${columns},amount,status,created_at,updated_at)
+   VALUES (?,${placeholders},?,'BROUILLON',?,?)
+  `).run(reference,...values,amount,timestamp,timestamp);
+
+  db.prepare(`
+   UPDATE documentary_credits SET verification_token=? WHERE id=?
+  `).run(verificationToken,result.lastInsertRowid);
+
+  db.prepare(`
+   INSERT INTO documentary_credit_history
+   (credit_id,event_type,description,event_date)
+   VALUES (?,?,?,?)
+  `).run(
+   result.lastInsertRowid,
+   'CREATION',
+   'Création du dossier LC. Brouillon interne non émis.',
+   timestamp
+  );
+
+  res.status(201).json({
+   ok:true,
+   id:result.lastInsertRowid,
+   reference,
+   status:'BROUILLON',
+   verification_url:`https://bid-developpement.com/verification-lc/${verificationToken}`,
+   notice:'Dossier préparatoire interne — aucune lettre de crédit bancaire émise.'
+  });
+ } catch(error) {
+  console.error('[LC CREATE]',error);
+  res.status(500).json({error:'LC_CREATE_FAILED'});
+ }
+});
+
+app.get('/api/admin/documentary-credits',adminAuth,(req,res)=>{
+ try {
+  const rows=db.prepare(`
+   SELECT id,reference,country,issuer_bank,applicant_name,
+    beneficiary_name,amount,currency,status,created_at,updated_at
+   FROM documentary_credits
+   ORDER BY id DESC
+  `).all();
+
+  res.json({ok:true,credits:rows});
+ } catch(error) {
+  console.error('[LC LIST]',error);
+  res.status(500).json({error:'LC_LIST_FAILED'});
+ }
+});
+
+app.get('/api/admin/documentary-credits/:id',adminAuth,(req,res)=>{
+ try {
+  const id=Number(req.params.id);
+  if(!Number.isInteger(id)||id<1)
+   return res.status(400).json({error:'INVALID_ID'});
+
+  const row=db.prepare(`
+   SELECT * FROM documentary_credits WHERE id=?
+  `).get(id);
+
+  if(!row)return res.status(404).json({error:'LC_NOT_FOUND'});
+
+  res.json({ok:true,credit:row});
+ } catch(error) {
+  console.error('[LC DETAIL]',error);
+  res.status(500).json({error:'LC_LOAD_FAILED'});
+ }
+});
+
+app.patch('/api/admin/documentary-credits/:id',adminAuth,(req,res)=>{
+ try {
+  const id=Number(req.params.id);
+  if(!Number.isInteger(id)||id<1)
+   return res.status(400).json({error:'INVALID_ID'});
+
+  const current=db.prepare(`
+   SELECT * FROM documentary_credits WHERE id=?
+  `).get(id);
+
+  if(!current)return res.status(404).json({error:'LC_NOT_FOUND'});
+
+  const b=req.body||{};
+  const changes=[];
+  const values=[];
+  const descriptions=[];
+
+  for(const key of LC_FIELDS_V1){
+   if(b[key]===undefined)continue;
+   const value=String(b[key]??'').trim().slice(0,10000);
+   if(value!==String(current[key]??'')){
+    changes.push(`${key}=?`);
+    values.push(value);
+    descriptions.push(key+' modifié');
+   }
+  }
+
+  if(b.amount!==undefined){
+   const amount=Number(b.amount);
+   if(!Number.isFinite(amount)||amount<=0||amount>100000000000)
+    return res.status(400).json({error:'INVALID_AMOUNT'});
+   if(amount!==Number(current.amount)){
+    changes.push('amount=?');
+    values.push(amount);
+    descriptions.push('Montant modifié');
+   }
+  }
+
+  if(b.status!==undefined){
+   const status=String(b.status);
+   if(!LC_STATUSES_V1.includes(status))
+    return res.status(400).json({error:'INVALID_STATUS'});
+   if(status!==current.status){
+    changes.push('status=?');
+    values.push(status);
+    descriptions.push('Statut changé : '+status);
+   }
+  }
+
+  if(!changes.length)
+   return res.json({ok:true,unchanged:true});
+
+  const timestamp=now();
+  changes.push('updated_at=?');
+  values.push(timestamp,id);
+
+  db.prepare(`
+   UPDATE documentary_credits
+   SET ${changes.join(',')}
+   WHERE id=?
+  `).run(...values);
+
+  db.prepare(`
+   INSERT INTO documentary_credit_history
+   (credit_id,event_type,description,event_date)
+   VALUES (?,?,?,?)
+  `).run(id,'MODIFICATION',descriptions.join(' ; '),timestamp);
+
+  res.json({ok:true});
+ } catch(error) {
+  console.error('[LC UPDATE]',error);
+  res.status(500).json({error:'LC_UPDATE_FAILED'});
+ }
+});
+
+app.get('/api/admin/documentary-credits/:id/history',adminAuth,(req,res)=>{
+ try {
+  const id=Number(req.params.id);
+  const row=db.prepare(`
+   SELECT id FROM documentary_credits WHERE id=?
+  `).get(id);
+
+  if(!row)return res.status(404).json({error:'LC_NOT_FOUND'});
+
+  const history=db.prepare(`
+   SELECT event_type,description,event_date
+   FROM documentary_credit_history
+   WHERE credit_id=?
+   ORDER BY event_date DESC,id DESC
+  `).all(id);
+
+  res.json({ok:true,history});
+ } catch(error) {
+  console.error('[LC HISTORY]',error);
+  res.status(500).json({error:'LC_HISTORY_FAILED'});
+ }
+});
+
+
+/* BID_LC_PDF_AND_PUBLIC_VERIFICATION_V1 */
+
+async function generateDocumentaryCreditPdf(row) {
+ const verificationUrl =
+  'https://bid-developpement.com/verification-lc/' +
+  encodeURIComponent(row.verification_token);
+
+ const qrBuffer = await QRCode.toBuffer(verificationUrl,{
+  width:180,
+  margin:2,
+  errorCorrectionLevel:'M'
+ });
+
+ const fontPath=path.join(__dirname,'fonts','NotoSansArabic[wdth,wght].ttf');
+ const doc=new PDFDocument({size:'A4',margin:48});
+ const chunks=[];
+
+ const finished=new Promise((resolve,reject)=>{
+  doc.on('data',chunk=>chunks.push(chunk));
+  doc.on('end',()=>resolve(Buffer.concat(chunks)));
+  doc.on('error',reject);
+ });
+
+ doc.font(fontPath);
+ doc.fillColor('#243b53').fontSize(19)
+  .text('DOSSIER DE LETTRE DE CRÉDIT DOCUMENTAIRE',{align:'center'});
+ doc.moveDown(0.35);
+ doc.fillColor('#b42318').fontSize(12)
+  .text('SPÉCIMEN — NON ÉMIS — SANS VALEUR BANCAIRE',{align:'center'});
+ doc.moveDown();
+
+ doc.fillColor('#333').fontSize(10)
+  .text('DOCUMENT PRÉPARATOIRE INTERNE — AUCUNE ÉMISSION BANCAIRE CONFIRMÉE',{align:'center'});
+ doc.moveDown(1.2);
+
+ const section=(title)=>{
+  doc.moveDown(0.6);
+  doc.fillColor('#243b53').fontSize(12).text(title);
+  doc.moveTo(48,doc.y+3).lineTo(547,doc.y+3)
+   .strokeColor('#aab4c0').stroke();
+  doc.moveDown(0.5);
+ };
+ const field=(label,value)=>{
+  doc.fillColor('#555').fontSize(9).text(label.toUpperCase());
+  doc.fillColor('#222').fontSize(10)
+   .text(String(value||'Non renseigné'),{width:495});
+  doc.moveDown(0.35);
+ };
+
+ section('BANQUE ÉMETTRICE DÉCLARÉE');
+ field('Établissement',row.issuer_bank);
+ field('Adresse',row.issuer_address);
+ field('BIC / SWIFT',row.issuer_bic);
+ field('Agence',row.issuer_branch);
+
+ section('RÉFÉRENCE ET STATUT DU DOSSIER');
+ field('Référence LC',row.reference);
+ field('Statut interne',row.status);
+ field('Date de création',row.created_at);
+ field('Date de mise à jour',row.updated_at);
+
+ section('DONNEUR D’ORDRE ET BÉNÉFICIAIRE');
+ field('Donneur d’ordre',row.applicant_name);
+ field('Banque du donneur d’ordre',row.applicant_bank);
+ field('Bénéficiaire',row.beneficiary_name);
+ field('Banque du bénéficiaire',row.beneficiary_bank);
+
+ section('CONDITIONS INDICATIVES');
+ field('Montant',Number(row.amount).toLocaleString('fr-FR',{
+  minimumFractionDigits:2,maximumFractionDigits:2
+ })+' '+row.currency);
+ field('Date du dossier',row.issue_date);
+ field('Date d’expiration prévue',row.expiry_date);
+ field('Lieu de présentation',row.presentation_place);
+ field('Marchandises / prestations',row.goods_description);
+ field('Documents requis',row.required_documents);
+ field('Conditions particulières',row.terms_conditions);
+
+ if(doc.y>610) doc.addPage();
+ doc.moveDown();
+ doc.fillColor('#b42318').fontSize(11)
+  .text('SPÉCIMEN — NON ÉMIS — SANS VALEUR BANCAIRE',{align:'center'});
+ doc.moveDown(0.4);
+ doc.fillColor('#333').fontSize(9)
+  .text('Ce document constate uniquement l’existence d’un dossier préparatoire interne. Il ne constitue pas une lettre de crédit émise, une garantie, une promesse de paiement ou un engagement de Dubai Islamic Bank ou de toute autre banque.',{align:'justify'});
+ doc.moveDown(0.7);
+
+ const qrY=doc.y;
+ doc.image(qrBuffer,doc.page.width/2-48,qrY,{width:96,height:96});
+ doc.y=qrY+101;
+ doc.fillColor('#243b53').fontSize(9)
+  .text('VÉRIFICATION PUBLIQUE DU DOSSIER',{align:'center'});
+ doc.moveDown(0.2);
+ doc.fillColor('#2457a6').fontSize(8)
+  .text(verificationUrl,{align:'center',link:verificationUrl});
+ doc.moveDown(0.4);
+ doc.fillColor('#666').fontSize(8)
+  .text('La page de vérification confirme uniquement la référence et le statut interne du dossier préparatoire.',{align:'center'});
+
+ doc.end();
+ return finished;
+}
+
+app.delete('/api/admin/documentary-credits/:id',adminAuth,(req,res)=>{
+ try {
+  const id=Number(req.params.id);
+  if(!Number.isInteger(id)||id<1)
+   return res.status(400).json({error:'INVALID_ID'});
+
+  const removeCredit=db.transaction((creditId)=>{
+   const row=db.prepare(
+    'SELECT id FROM documentary_credits WHERE id=?'
+   ).get(creditId);
+
+   if(!row)return false;
+
+   db.prepare(
+    'DELETE FROM documentary_credit_history WHERE credit_id=?'
+   ).run(creditId);
+
+   db.prepare(
+    'DELETE FROM documentary_credits WHERE id=?'
+   ).run(creditId);
+
+   return true;
+  });
+
+  if(!removeCredit(id))
+   return res.status(404).json({error:'LC_NOT_FOUND'});
+
+  return res.json({ok:true,deleted:true});
+ } catch(error) {
+  console.error('[LC DELETE]',error);
+  return res.status(500).json({error:'LC_DELETE_FAILED'});
+ }
+});
+
+app.get('/api/admin/documentary-credits/:id/pdf',adminAuth,async(req,res)=>{
+ try {
+  const id=Number(req.params.id);
+  if(!Number.isInteger(id)||id<1)
+   return res.status(400).json({error:'INVALID_ID'});
+
+  const row=db.prepare(
+   'SELECT * FROM documentary_credits WHERE id=?'
+  ).get(id);
+
+  if(!row)return res.status(404).json({error:'LC_NOT_FOUND'});
+
+  if(!row.verification_token){
+   const token=crypto.randomBytes(24).toString('hex');
+   db.prepare(
+    'UPDATE documentary_credits SET verification_token=? WHERE id=?'
+   ).run(token,id);
+   row.verification_token=token;
+  }
+
+  const pdf=await generateDocumentaryCreditPdf(row);
+  if(res.destroyed)return;
+
+  res.setHeader('Content-Type','application/pdf');
+  res.setHeader(
+   'Content-Disposition',
+   `attachment; filename="Dossier-LC-${row.reference}-SPECIMEN.pdf"`
+  );
+  res.setHeader('Cache-Control','no-store');
+  return res.send(pdf);
+ } catch(error) {
+  console.error('[LC PDF]',error);
+  if(!res.headersSent)
+   return res.status(500).json({error:'LC_PDF_FAILED'});
+ }
+});
+
+app.get('/verification-lc/:token',(req,res)=>{
+ try {
+  const token=String(req.params.token||'');
+  if(!/^[a-f0-9]{48}$/i.test(token))
+   return res.status(404).send('Dossier introuvable.');
+
+  const row=db.prepare(`
+   SELECT reference,issuer_bank,applicant_name,beneficiary_name,
+    amount,currency,status,created_at,updated_at
+   FROM documentary_credits
+   WHERE verification_token=?
+  `).get(token);
+
+  if(!row)return res.status(404).send('Dossier introuvable.');
+
+  const e=RemittanceEscape;
+  const amount=Number(row.amount).toLocaleString('fr-FR',{
+   minimumFractionDigits:2,maximumFractionDigits:2
+  });
+
+  res.setHeader('Cache-Control','no-store');
+  res.type('html').send(`<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vérification dossier LC — BID</title>
+</head>
+<body style="font-family:Arial,sans-serif;max-width:760px;margin:35px auto;padding:20px;color:#243b53">
+<div style="padding:16px;border:2px solid #b42318;border-radius:10px;background:#fff1f0;color:#b42318;text-align:center;font-weight:bold">
+SPÉCIMEN — NON ÉMIS — SANS VALEUR BANCAIRE
+</div>
+<h1>Vérification du dossier LC</h1>
+<p style="color:#187044;font-weight:bold">Dossier préparatoire retrouvé dans le système.</p>
+<p><b>Référence :</b> ${e(row.reference)}</p>
+<p><b>Banque émettrice déclarée :</b> ${e(row.issuer_bank)}</p>
+<p><b>Donneur d’ordre :</b> ${e(row.applicant_name)}</p>
+<p><b>Bénéficiaire :</b> ${e(row.beneficiary_name)}</p>
+<p><b>Montant indicatif :</b> ${e(amount)} ${e(row.currency)}</p>
+<p><b>Statut interne :</b> ${e(row.status)}</p>
+<p><b>Création :</b> ${e(row.created_at)}</p>
+<p><b>Dernière mise à jour :</b> ${e(row.updated_at)}</p>
+<hr>
+<p style="color:#b42318;font-weight:bold">
+Cette vérification confirme uniquement l’existence et le statut interne d’un dossier préparatoire. Elle ne confirme aucune émission par Dubai Islamic Bank, ne constitue pas une lettre de crédit bancaire et ne crée aucun engagement financier.
+</p>
+</body></html>`);
+ } catch(error) {
+  console.error('[LC PUBLIC VERIFY]',error);
+  return res.status(500).send('Erreur de vérification.');
+ }
+});
+
+/* FIN BID_LC_PDF_AND_PUBLIC_VERIFICATION_V1 */
+
+/* FIN BID_DOCUMENTARY_CREDIT_MODULE_V1 */
 
 app.get('/api/remittances/:token',(req,res)=>{
  const row=db.prepare(`

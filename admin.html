@@ -706,6 +706,28 @@ input[type="datetime-local"]:focus{
         <option value="ar">العربية</option>
       </select>
     </div>
+    <div class="lc-wide">
+      <h3>Banque émettrice — Dubai Islamic Bank (DIB)</h3>
+    </div>
+    <div>
+      <label for="lcIssuerBank">Nom de la banque émettrice</label>
+      <input id="lcIssuerBank" maxlength="200"
+        value="Dubai Islamic Bank (PJSC)">
+    </div>
+    <div>
+      <label for="lcIssuerBic">Code SWIFT / BIC</label>
+      <input id="lcIssuerBic" maxlength="20" value="DUIBAEAD">
+    </div>
+    <div class="lc-wide">
+      <label for="lcIssuerAddress">Adresse de la banque émettrice</label>
+      <input id="lcIssuerAddress" maxlength="500"
+        value="Head Office Building 2, Al Maktoum Road, Opposite DNATA, Deira, P.O. Box 1080, Dubai, United Arab Emirates">
+    </div>
+    <div class="lc-wide">
+      <label for="lcIssuerBranch">Agence / siège émetteur</label>
+      <input id="lcIssuerBranch" maxlength="200"
+        value="Head Office — Deira, Dubai">
+    </div>
     <div>
       <label for="lcReference">Référence interne</label>
       <input id="lcReference" maxlength="100" placeholder="Référence de travail">
@@ -773,14 +795,20 @@ input[type="datetime-local"]:focus{
 
   </div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
-    <button type="button" class="primary" id="lcPreviewButton">Actualiser l'aperçu</button>
+    <button type="button" class="primary" id="lcSaveButton">Enregistrer le dossier LC</button>
+    <button type="button" id="lcPreviewButton">Actualiser l'aperçu</button>
     <button type="button" id="lcPrintButton">Imprimer / Enregistrer en PDF</button>
     <button type="button" id="lcRequestPdfButton">PDF — Formulaire de demande</button>
-    <button type="button" id="lcOfficialPdfButton">PDF — Lettre destinée au bénéficiaire</button>
+    <button type="button" id="lcOfficialPdfButton" disabled title="Une lettre bancaire ne peut être émise que par la banque habilitée">Émission bancaire — indisponible</button>
   </div>
   <p class="muted" id="lcStatus" role="status" style="margin-top:10px">
-    Complétez les champs puis actualisez l'aperçu.
+    Complétez les champs puis enregistrez le dossier.
   </p>
+
+  <div class="lc-wide" style="margin-top:20px">
+    <h3>Dossiers LC enregistrés</h3>
+    <div id="lcSavedList" aria-live="polite">Chargement des dossiers...</div>
+  </div>
 
   <div class="lc-document" id="lcDocument" lang="fr" dir="ltr">
     <h2>Lettre de crédit documentaire irrévocable</h2>
@@ -2669,7 +2697,7 @@ function updateExternalBankOriginAddress(){
 
   if(country.value === 'AE'){
     address.value =
-      '68 Al Maktoum Road, Port Saeed, Deira, P.O. Box 1080, Dubai, United Arab Emirates';
+      'Head Office Building 2, Al Maktoum Road, Opposite DNATA, Deira, P.O. Box 1080, Dubai, United Arab Emirates';
   }else{
     address.value =
       '10, Avenue du Développement, Casablanca, Maroc';
@@ -3122,7 +3150,7 @@ async function loadExternalTransferUsers(){
     const country = ({MA:'Maroc',MAR:'Maroc',AE:'Émirats arabes unis',UAE:'Émirats arabes unis',CM:'Cameroun'})[countryCode] || countryCode;
     const bank = /^(AE|UAE)$/.test(countryCode) ? 'Dubai Islamic Bank (DIB)' : 'Banque Islamique de Développement';
     const address = /^(AE|UAE)$/.test(countryCode)
-      ? '68 Al Maktoum Road, Port Saeed, Deira, P.O. Box 1080, Dubai, United Arab Emirates'
+      ? 'Head Office Building 2, Al Maktoum Road, Opposite DNATA, Deira, P.O. Box 1080, Dubai, United Arab Emirates'
       : '10, Avenue du Développement, Casablanca, Maroc';
 
     // Préremplir seulement les champs encore vides : ne jamais écraser
@@ -6022,6 +6050,8 @@ check();
   const country = $("lcCountry");
   const language = $("lcLanguage");
   const fields = [
+    ["lcIssuerBank","issuerBank"],["lcIssuerAddress","issuerAddress"],
+    ["lcIssuerBic","issuerBic"],["lcIssuerBranch","issuerBranch"],
     ["lcReference","reference"],["lcIssueDate","date"],
     ["lcApplicant","applicant"],["lcBeneficiary","beneficiary"],
     ["lcApplicantBank","applicantBank"],["lcBeneficiaryBank","beneficiaryBank"],
@@ -6211,6 +6241,145 @@ check();
   $("lcOfficialPdfButton").addEventListener("click", () =>
     printCreditDocument(true)
   );
+
+
+  // Enregistrement sécurisé du dossier dans la base BID.
+  async function loadLcList(){
+    const target = $("lcSavedList");
+    try {
+      const result = await api("/api/admin/documentary-credits");
+      const rows = result.credits || [];
+      if (!rows.length) {
+        target.textContent = "Aucun dossier LC enregistré.";
+        return;
+      }
+      target.innerHTML = rows.map(row =>
+        '<div class="lc-doc-row" style="padding:10px;border-bottom:1px solid #ddd">' +
+        '<strong>' + esc(row.reference) + '</strong> — ' +
+        esc(row.issuer_bank) + '<br>' +
+        'Donneur d’ordre : ' + esc(row.applicant_name) + '<br>' +
+        'Bénéficiaire : ' + esc(row.beneficiary_name) + '<br>' +
+        'Montant : ' + esc(Number(row.amount).toLocaleString("fr-FR")) +
+        ' ' + esc(row.currency) + '<br>' +
+        'Statut : ' + esc(row.status) + '<br>' +
+        '<button type="button" class="lc-download-pdf" data-lc-id="' +
+        String(Number(row.id)) +
+        '" style="margin-top:8px">Télécharger le PDF avec QR</button> ' +
+        '<button type="button" class="lc-delete" data-lc-id="' +
+        String(Number(row.id)) +
+        '" style="margin-top:8px">Supprimer définitivement</button>' +
+        '</div>'
+      ).join("");
+    } catch (error) {
+      target.textContent = "Impossible de charger les dossiers LC. Vérifiez votre session administrateur.";
+    }
+  }
+
+  $("lcSavedList").addEventListener("click", async (event) => {
+    const pdfButton = event.target.closest(".lc-download-pdf");
+    const deleteButton = event.target.closest(".lc-delete");
+
+    if (pdfButton) {
+      const id = Number(pdfButton.dataset.lcId);
+      if (Number.isInteger(id) && id > 0) {
+        window.open(
+          "/api/admin/documentary-credits/" + id + "/pdf",
+          "_blank",
+          "noopener"
+        );
+      }
+      return;
+    }
+
+    if (!deleteButton) return;
+
+    const id = Number(deleteButton.dataset.lcId);
+    if (!Number.isInteger(id) || id < 1) return;
+
+    if (!window.confirm(
+      "Confirmer la suppression définitive de ce dossier LC et de tout son historique ? Cette action est irréversible."
+    )) return;
+
+    const status = $("lcStatus");
+    deleteButton.disabled = true;
+
+    try {
+      await api("/api/admin/documentary-credits/" + id, {
+        method: "DELETE"
+      });
+      status.textContent = "Dossier LC supprimé définitivement.";
+      await loadLcList();
+    } catch (error) {
+      deleteButton.disabled = false;
+      status.textContent = "Échec de la suppression du dossier LC.";
+    }
+  });
+
+  $("lcSaveButton").addEventListener("click", async () => {
+    const button = $("lcSaveButton");
+    const status = $("lcStatus");
+    const amountText = $("lcAmount").value.trim()
+      .replace(/\s/g, "").replace(",", ".");
+    const amount = Number(amountText);
+
+    if (!amountText || !Number.isFinite(amount) || amount <= 0) {
+      status.textContent = "Veuillez saisir un montant numérique valide.";
+      return;
+    }
+
+    const payload = {
+      country: country.value,
+      language: language.value,
+      issuer_bank: $("lcIssuerBank").value.trim(),
+      issuer_address: $("lcIssuerAddress").value.trim(),
+      issuer_bic: $("lcIssuerBic").value.trim(),
+      issuer_branch: $("lcIssuerBranch").value.trim(),
+      applicant_name: $("lcApplicant").value.trim(),
+      beneficiary_name: $("lcBeneficiary").value.trim(),
+      applicant_bank: $("lcApplicantBank").value.trim(),
+      beneficiary_bank: $("lcBeneficiaryBank").value.trim(),
+      amount,
+      currency: $("lcCurrency").value,
+      issue_date: $("lcIssueDate").value,
+      expiry_date: $("lcExpiry").value,
+      presentation_place: $("lcPlace").value.trim(),
+      goods_description: $("lcGoods").value.trim(),
+      required_documents: $("lcDocuments").value.trim(),
+      terms_conditions: $("lcTerms").value.trim(),
+      approval_name: $("lcApprovedBy").value.trim(),
+      approval_reference: $("lcApprovalRef").value.trim()
+    };
+
+    if (!payload.issuer_bank || !payload.applicant_name || !payload.beneficiary_name) {
+      status.textContent = "Renseignez la banque émettrice, le donneur d'ordre et le bénéficiaire.";
+      return;
+    }
+
+    button.disabled = true;
+    status.textContent = "Enregistrement du dossier LC...";
+
+    try {
+      const result = await api("/api/admin/documentary-credits", {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+
+      $("lcReference").value = result.reference;
+      $("lcReference").readOnly = true;
+      button.textContent = "Dossier enregistré";
+      status.textContent = "Dossier enregistré : " + result.reference +
+        ". Brouillon interne — aucune lettre bancaire émise.";
+      render();
+      await loadLcList();
+    } catch (error) {
+      button.disabled = false;
+      status.textContent = error.error
+        ? "Enregistrement refusé : " + error.error
+        : (error.message || "Erreur lors de l'enregistrement.");
+    }
+  });
+
+  loadLcList();
 
   const today=new Date();
   $("lcIssueDate").value=
