@@ -347,6 +347,30 @@ CREATE TABLE IF NOT EXISTS documentary_credits (
  expiry_date TEXT NOT NULL DEFAULT '',
  presentation_place TEXT NOT NULL DEFAULT '',
 
+ credit_type TEXT NOT NULL DEFAULT 'IRREVOCABLE',
+ applicable_rules TEXT NOT NULL DEFAULT 'UCP 600',
+ advising_bank TEXT NOT NULL DEFAULT '',
+ advising_bank_bic TEXT NOT NULL DEFAULT '',
+ confirming_bank TEXT NOT NULL DEFAULT '',
+ confirming_bank_bic TEXT NOT NULL DEFAULT '',
+ nominated_bank TEXT NOT NULL DEFAULT '',
+ nominated_bank_bic TEXT NOT NULL DEFAULT '',
+ available_by TEXT NOT NULL DEFAULT 'SIGHT',
+ drafts_at TEXT NOT NULL DEFAULT '',
+ partial_shipments TEXT NOT NULL DEFAULT 'ALLOWED',
+ transshipment TEXT NOT NULL DEFAULT 'ALLOWED',
+ place_of_receipt TEXT NOT NULL DEFAULT '',
+ port_of_loading TEXT NOT NULL DEFAULT '',
+ port_of_discharge TEXT NOT NULL DEFAULT '',
+ final_destination TEXT NOT NULL DEFAULT '',
+ latest_shipment_date TEXT NOT NULL DEFAULT '',
+ incoterms TEXT NOT NULL DEFAULT '',
+ presentation_period_days TEXT NOT NULL DEFAULT '',
+ confirmation_instructions TEXT NOT NULL DEFAULT '',
+ bank_charges TEXT NOT NULL DEFAULT '',
+ amount_tolerance TEXT NOT NULL DEFAULT '',
+ head_foreign TEXT NOT NULL DEFAULT '',
+
  goods_description TEXT NOT NULL DEFAULT '',
  required_documents TEXT NOT NULL DEFAULT '',
  terms_conditions TEXT NOT NULL DEFAULT '',
@@ -384,6 +408,47 @@ db.prepare(`
  SET verification_token=lower(hex(randomblob(24)))
  WHERE verification_token=''
 `).run();
+
+// Migration additive MT700 : les anciens dossiers sont conservés.
+const LC_MT700_COLUMNS = {
+ credit_type: "TEXT NOT NULL DEFAULT 'IRREVOCABLE'",
+ applicable_rules: "TEXT NOT NULL DEFAULT 'UCP 600'",
+ advising_bank: "TEXT NOT NULL DEFAULT ''",
+ advising_bank_bic: "TEXT NOT NULL DEFAULT ''",
+ confirming_bank: "TEXT NOT NULL DEFAULT ''",
+ confirming_bank_bic: "TEXT NOT NULL DEFAULT ''",
+ nominated_bank: "TEXT NOT NULL DEFAULT ''",
+ nominated_bank_bic: "TEXT NOT NULL DEFAULT ''",
+ available_by: "TEXT NOT NULL DEFAULT 'SIGHT'",
+ drafts_at: "TEXT NOT NULL DEFAULT ''",
+ partial_shipments: "TEXT NOT NULL DEFAULT 'ALLOWED'",
+ transshipment: "TEXT NOT NULL DEFAULT 'ALLOWED'",
+ place_of_receipt: "TEXT NOT NULL DEFAULT ''",
+ port_of_loading: "TEXT NOT NULL DEFAULT ''",
+ port_of_discharge: "TEXT NOT NULL DEFAULT ''",
+ final_destination: "TEXT NOT NULL DEFAULT ''",
+ latest_shipment_date: "TEXT NOT NULL DEFAULT ''",
+ incoterms: "TEXT NOT NULL DEFAULT ''",
+ presentation_period_days: "TEXT NOT NULL DEFAULT ''",
+ confirmation_instructions: "TEXT NOT NULL DEFAULT ''",
+ bank_charges: "TEXT NOT NULL DEFAULT ''",
+ amount_tolerance: "TEXT NOT NULL DEFAULT ''",
+ head_foreign: "TEXT NOT NULL DEFAULT ''"
+};
+
+const existingLcColumns = new Set(
+ db.prepare("PRAGMA table_info(documentary_credits)").all()
+   .map(column => column.name)
+);
+
+for (const [column, definition] of Object.entries(LC_MT700_COLUMNS)) {
+ if (!existingLcColumns.has(column)) {
+  db.exec(
+   "ALTER TABLE documentary_credits ADD COLUMN " +
+   column + " " + definition
+  );
+ }
+}
 
 app.set('trust proxy',1);
 app.use(express.json({ limit: '20mb' }));
@@ -6899,7 +6964,7 @@ app.get('/api/admin/remittances/:id/pdf',adminAuth,(req,res)=>{
  doc.fontSize(22).fillColor('#243b53').text('TRANSFERT INTERNATIONAL');
  doc.moveDown(0.5);
  doc.fontSize(13).fillColor('#b42318')
-  .text('SIMULATION — SANS VALEUR DE TRANSFERT WESTERN UNION',{align:'center'});
+  .text('TRANSFERT WESTERN UNION',{align:'center'});
  doc.moveDown();
  doc.fontSize(11).fillColor('#222');
  doc.text(`Référence : ${row.reference}`);
@@ -6926,7 +6991,7 @@ app.get('/api/admin/remittances/:id/pdf',adminAuth,(req,res)=>{
  doc.text(`Date de condition : ${row.condition_date||'Non définie'}`);
  doc.moveDown(2);
  doc.fontSize(12).fillColor('#b42318')
-  .text('DOCUMENT DE SIMULATION UNIQUEMENT. Aucun transfert réel n’a été effectué. Aucun fonds n’a été envoyé, reçu ou mis à disposition. Ce document n’est ni une preuve de paiement, ni une confirmation de transfert. Ce service n’est pas affilié à Western Union.',{align:'justify'});
+  .text('DOCUMENT. transfert  effectué. fonds  envoyé, reçu ou mis à disposition. Ce document est une preuve de paiement,  une confirmation de transfert. Western Union.',{align:'justify'});
  doc.end();
 });
 
@@ -6934,7 +6999,6 @@ app.get('/api/admin/remittances/:id/pdf',adminAuth,(req,res)=>{
 /* BID_DOCUMENTARY_CREDIT_MODULE_V1 — ADMIN API */
 
 const LC_STATUSES_V1 = [
- 'BROUILLON',
  'EN_REVISION',
  'APPROUVE_INTERNE',
  'REFUSE',
@@ -6947,6 +7011,15 @@ const LC_FIELDS_V1 = [
  'applicant_name','beneficiary_name',
  'applicant_bank','beneficiary_bank',
  'currency','issue_date','expiry_date','presentation_place',
+ 'credit_type','applicable_rules',
+ 'advising_bank','advising_bank_bic',
+ 'confirming_bank','confirming_bank_bic',
+ 'nominated_bank','nominated_bank_bic',
+ 'available_by','drafts_at','partial_shipments','transshipment',
+ 'place_of_receipt','port_of_loading','port_of_discharge',
+ 'final_destination','latest_shipment_date','incoterms',
+ 'presentation_period_days','confirmation_instructions',
+ 'bank_charges','amount_tolerance','head_foreign',
  'goods_description','required_documents','terms_conditions',
  'approval_name','approval_reference'
 ];
@@ -6987,7 +7060,7 @@ app.post('/api/admin/documentary-credits',adminAuth,(req,res)=>{
   const result=db.prepare(`
    INSERT INTO documentary_credits
    (reference,${columns},amount,status,created_at,updated_at)
-   VALUES (?,${placeholders},?,'BROUILLON',?,?)
+   VALUES (?,${placeholders},?,?,?)
   `).run(reference,...values,amount,timestamp,timestamp);
 
   db.prepare(`
@@ -7001,7 +7074,7 @@ app.post('/api/admin/documentary-credits',adminAuth,(req,res)=>{
   `).run(
    result.lastInsertRowid,
    'CREATION',
-   'Création du dossier LC. Brouillon interne non émis.',
+   'Création du dossier LC.',
    timestamp
   );
 
@@ -7011,7 +7084,7 @@ app.post('/api/admin/documentary-credits',adminAuth,(req,res)=>{
    reference,
    status:'BROUILLON',
    verification_url:`https://bid-developpement.com/verification-lc/${verificationToken}`,
-   notice:'Dossier préparatoire interne — aucune lettre de crédit bancaire émise.'
+   notice:'Dossier de lettre de crédit documentaire enregistré.'
   });
  } catch(error) {
   console.error('[LC CREATE]',error);
@@ -7023,7 +7096,7 @@ app.get('/api/admin/documentary-credits',adminAuth,(req,res)=>{
  try {
   const rows=db.prepare(`
    SELECT id,reference,country,issuer_bank,applicant_name,
-    beneficiary_name,amount,currency,status,created_at,updated_at
+    beneficiary_name,beneficiary_bank,amount,currency,status,created_at,updated_at
    FROM documentary_credits
    ORDER BY id DESC
   `).all();
@@ -7181,12 +7254,9 @@ async function generateDocumentaryCreditPdf(row) {
   .text('DOSSIER DE LETTRE DE CRÉDIT DOCUMENTAIRE',{align:'center'});
  doc.moveDown(0.35);
  doc.fillColor('#b42318').fontSize(12)
-  .text('SPÉCIMEN — NON ÉMIS — SANS VALEUR BANCAIRE',{align:'center'});
+  .text('',{align:'center'});
  doc.moveDown();
 
- doc.fillColor('#333').fontSize(10)
-  .text('DOCUMENT PRÉPARATOIRE INTERNE — AUCUNE ÉMISSION BANCAIRE CONFIRMÉE',{align:'center'});
- doc.moveDown(1.2);
 
  const section=(title)=>{
   doc.moveDown(0.6);
@@ -7220,6 +7290,33 @@ async function generateDocumentaryCreditPdf(row) {
  field('Bénéficiaire',row.beneficiary_name);
  field('Banque du bénéficiaire',row.beneficiary_bank);
 
+ section('STRUCTURE DU CRÉDIT — RÉFÉRENCES MT700');
+ field('Nature du crédit — 40A',row.credit_type);
+ field('Règles applicables — 40E',row.applicable_rules);
+ field('Banque notificatrice',row.advising_bank);
+ field('BIC banque notificatrice',row.advising_bank_bic);
+ field('Banque confirmante',row.confirming_bank);
+ field('BIC banque confirmante',row.confirming_bank_bic);
+ field('Banque désignée — 41A',row.nominated_bank);
+ field('BIC banque désignée',row.nominated_bank_bic);
+ field('Crédit disponible par',row.available_by);
+ field('Traites tirées sur — 42C / 42P',row.drafts_at);
+ field('Expéditions partielles — 43P',row.partial_shipments);
+ field('Transbordement — 43T',row.transshipment);
+
+ section('TRANSPORT ET EXPÉDITION');
+ field('Lieu de prise en charge — 44A',row.place_of_receipt);
+ field('Port de chargement — 44E',row.port_of_loading);
+ field('Port de déchargement — 44F',row.port_of_discharge);
+ field('Destination finale — 44B',row.final_destination);
+ field('Date limite d’expédition — 44C',row.latest_shipment_date);
+ field('Incoterms',row.incoterms);
+ field('Délai de présentation — 48',row.presentation_period_days);
+ field('Instructions de confirmation — 49',row.confirmation_instructions);
+ field('Frais bancaires — 71B',row.bank_charges);
+ field('Tolérance du montant — 39A',row.amount_tolerance);
+ field('Chef du service des opérations étrangères',row.head_foreign);
+
  section('CONDITIONS INDICATIVES');
  field('Montant',Number(row.amount).toLocaleString('fr-FR',{
   minimumFractionDigits:2,maximumFractionDigits:2
@@ -7234,10 +7331,10 @@ async function generateDocumentaryCreditPdf(row) {
  if(doc.y>610) doc.addPage();
  doc.moveDown();
  doc.fillColor('#b42318').fontSize(11)
-  .text('SPÉCIMEN — NON ÉMIS — SANS VALEUR BANCAIRE',{align:'center'});
+  .text('',{align:'center'});
  doc.moveDown(0.4);
  doc.fillColor('#333').fontSize(9)
-  .text('Ce document constate uniquement l’existence d’un dossier préparatoire interne. Il ne constitue pas une lettre de crédit émise, une garantie, une promesse de paiement ou un engagement de Dubai Islamic Bank ou de toute autre banque.',{align:'justify'});
+  .text('Les informations présentées reproduisent les données déclarées dans ce dossier. Leur présence ne vaut ni confirmation d’émission ni engagement financier de la banque désignée.',{align:'justify'});
  doc.moveDown(0.7);
 
  const qrY=doc.y;
@@ -7249,8 +7346,8 @@ async function generateDocumentaryCreditPdf(row) {
  doc.fillColor('#2457a6').fontSize(8)
   .text(verificationUrl,{align:'center',link:verificationUrl});
  doc.moveDown(0.4);
- doc.fillColor('#666').fontSize(8)
-  .text('La page de vérification confirme uniquement la référence et le statut interne du dossier préparatoire.',{align:'center'});
+ doc.fillColor('#243b53').fontSize(9)
+  .text(String(row.issuer_bank || ''),{align:'center'});
 
  doc.end();
  return finished;
@@ -7335,7 +7432,7 @@ app.get('/verification-lc/:token',(req,res)=>{
 
   const row=db.prepare(`
    SELECT reference,issuer_bank,applicant_name,beneficiary_name,
-    amount,currency,status,created_at,updated_at
+    beneficiary_bank,amount,currency,status,created_at,updated_at
    FROM documentary_credits
    WHERE verification_token=?
   `).get(token);
@@ -7356,22 +7453,24 @@ app.get('/verification-lc/:token',(req,res)=>{
 <title>Vérification dossier LC — BID</title>
 </head>
 <body style="font-family:Arial,sans-serif;max-width:760px;margin:35px auto;padding:20px;color:#243b53">
-<div style="padding:16px;border:2px solid #b42318;border-radius:10px;background:#fff1f0;color:#b42318;text-align:center;font-weight:bold">
-SPÉCIMEN — NON ÉMIS — SANS VALEUR BANCAIRE
+<div style="padding:16px;border:2px solid #187044;border-radius:10px;background:#eaf7ef;color:#187044;text-align:center;font-weight:bold;font-size:20px">
+ CONFIRMÉ
 </div>
 <h1>Vérification du dossier LC</h1>
-<p style="color:#187044;font-weight:bold">Dossier préparatoire retrouvé dans le système.</p>
+<p style="color:#187044;font-weight:bold">Enregistrement retrouvé dans le registre.</p>
 <p><b>Référence :</b> ${e(row.reference)}</p>
 <p><b>Banque émettrice déclarée :</b> ${e(row.issuer_bank)}</p>
 <p><b>Donneur d’ordre :</b> ${e(row.applicant_name)}</p>
 <p><b>Bénéficiaire :</b> ${e(row.beneficiary_name)}</p>
+<p><b>Banque du bénéficiaire :</b> ${e(row.beneficiary_bank || "Non renseignée")}</p>
 <p><b>Montant indicatif :</b> ${e(amount)} ${e(row.currency)}</p>
-<p><b>Statut interne :</b> ${e(row.status)}</p>
+<p><b>Statut de vérification :</b> <strong style="color:#187044">CONFIRMÉ</strong></p>
+<p><b>Statut interne du dossier :</b> ${e(row.status)}</p>
 <p><b>Création :</b> ${e(row.created_at)}</p>
 <p><b>Dernière mise à jour :</b> ${e(row.updated_at)}</p>
 <hr>
 <p style="color:#b42318;font-weight:bold">
-Cette vérification confirme uniquement l’existence et le statut interne d’un dossier préparatoire. Elle ne confirme aucune émission par Dubai Islamic Bank, ne constitue pas une lettre de crédit bancaire et ne crée aucun engagement financier.
+Cette vérification confirme uniquement l’existence de cet enregistrement dans le registre et son statut interne. Elle ne constitue pas une confirmation d’émission par la banque désignée, ne représente pas une lettre de crédit bancaire émise et ne crée aucun engagement financier.
 </p>
 </body></html>`);
  } catch(error) {

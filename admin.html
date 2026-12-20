@@ -320,8 +320,12 @@ section.card:has(#externalTransfersTable) tbody tr:hover td {
 @media(max-width:650px){.lc-grid{grid-template-columns:1fr}.lc-wide{grid-column:auto}.lc-document{padding:16px}}
 @media print{
   body *{visibility:hidden!important}
-  #lcDocument,#lcDocument *{visibility:visible!important}
+  #lcDocument,#lcDocument *,
+  #lcMt700Document,#lcMt700Document *{visibility:visible!important}
   #lcDocument{display:block!important;position:absolute;left:0;top:0;width:100%;max-width:none;margin:0;padding:12mm;border:0}
+  #lcMt700Document{display:block!important;position:absolute;left:0;top:0;width:100%;max-width:none;margin:0;padding:12mm;border:0}
+  body.lc-print-mt700 #lcDocument{display:none!important}
+  body:not(.lc-print-mt700) #lcMt700Document{display:none!important}
   @page{size:A4;margin:10mm}
 }
 
@@ -774,6 +778,123 @@ input[type="datetime-local"]:focus{
       <input id="lcPlace" maxlength="200" placeholder="Ville ou lieu convenu">
     </div>
     <div class="lc-wide">
+      <h3>Structure documentaire — références MT700</h3>
+    </div>
+    <div>
+      <label for="lcCreditType">Nature du crédit — 40A</label>
+      <select id="lcCreditType">
+        <option value="IRREVOCABLE">Irrévocable</option>
+      </select>
+    </div>
+    <div>
+      <label for="lcRules">Règles applicables — 40E</label>
+      <select id="lcRules">
+        <option value="UCP 600">UCP 600</option>
+        <option value="OTHER">Autres règles — préciser dans les conditions</option>
+      </select>
+    </div>
+    <div>
+      <label for="lcAdvisingBank">Banque notificatrice</label>
+      <input id="lcAdvisingBank" maxlength="200">
+    </div>
+    <div>
+      <label for="lcAdvisingBic">BIC banque notificatrice</label>
+      <input id="lcAdvisingBic" maxlength="20">
+    </div>
+    <div>
+      <label for="lcConfirmingBank">Banque confirmante</label>
+      <input id="lcConfirmingBank" maxlength="200">
+    </div>
+    <div>
+      <label for="lcConfirmingBic">BIC banque confirmante</label>
+      <input id="lcConfirmingBic" maxlength="20">
+    </div>
+    <div>
+      <label for="lcNominatedBank">Banque désignée — 41A</label>
+      <input id="lcNominatedBank" maxlength="200">
+    </div>
+    <div>
+      <label for="lcNominatedBic">BIC banque désignée</label>
+      <input id="lcNominatedBic" maxlength="20">
+    </div>
+    <div>
+      <label for="lcAvailableBy">Crédit disponible par — 41A</label>
+      <select id="lcAvailableBy">
+        <option value="SIGHT">Paiement à vue</option>
+        <option value="DEFERRED">Paiement différé</option>
+        <option value="ACCEPTANCE">Acceptation</option>
+        <option value="NEGOTIATION">Négociation</option>
+      </select>
+    </div>
+    <div>
+      <label for="lcDraftsAt">Traites tirées sur — 42C / 42P</label>
+      <input id="lcDraftsAt" maxlength="300">
+    </div>
+    <div>
+      <label for="lcPartialShipments">Expéditions partielles — 43P</label>
+      <select id="lcPartialShipments">
+        <option value="ALLOWED">Autorisées</option>
+        <option value="NOT_ALLOWED">Non autorisées</option>
+      </select>
+    </div>
+    <div>
+      <label for="lcTransshipment">Transbordement — 43T</label>
+      <select id="lcTransshipment">
+        <option value="ALLOWED">Autorisé</option>
+        <option value="NOT_ALLOWED">Non autorisé</option>
+      </select>
+    </div>
+    <div>
+      <label for="lcPlaceOfReceipt">Lieu de prise en charge — 44A</label>
+      <input id="lcPlaceOfReceipt" maxlength="250">
+    </div>
+    <div>
+      <label for="lcPortLoading">Port de chargement — 44E</label>
+      <input id="lcPortLoading" maxlength="250">
+    </div>
+    <div>
+      <label for="lcPortDischarge">Port de déchargement — 44F</label>
+      <input id="lcPortDischarge" maxlength="250">
+    </div>
+    <div>
+      <label for="lcFinalDestination">Destination finale — 44B</label>
+      <input id="lcFinalDestination" maxlength="250">
+    </div>
+    <div>
+      <label for="lcLatestShipmentDate">Date limite d'expédition — 44C</label>
+      <input id="lcLatestShipmentDate" type="date">
+    </div>
+    <div>
+      <label for="lcIncoterms">Incoterms et lieu convenu</label>
+      <input id="lcIncoterms" maxlength="150" placeholder="Ex. CIF — port convenu">
+    </div>
+    <div>
+      <label for="lcPresentationPeriod">Délai de présentation — 48 (jours)</label>
+      <input id="lcPresentationPeriod" type="number" min="1" max="365">
+    </div>
+    <div>
+      <label for="lcAmountTolerance">Tolérance du montant — 39A</label>
+      <input id="lcAmountTolerance" maxlength="100" placeholder="Ex. +/- 5 %">
+    </div>
+    <div>
+      <label for="lcBankCharges">Frais bancaires — 71B</label>
+      <input id="lcBankCharges" maxlength="500">
+    </div>
+    <div class="lc-wide">
+      <label for="lcConfirmationInstructions">Instructions de confirmation — 49</label>
+      <select id="lcConfirmationInstructions">
+        <option value="">À déterminer par la banque émettrice</option>
+        <option value="CONFIRM">Confirmation demandée</option>
+        <option value="MAY_ADD">La banque notificatrice peut ajouter sa confirmation</option>
+        <option value="WITHOUT">Sans confirmation</option>
+      </select>
+    </div>
+    <div class="lc-wide">
+      <label for="lcHeadForeign">Chef du service des opérations étrangères</label>
+      <input id="lcHeadForeign" maxlength="200">
+    </div>
+
+    <div class="lc-wide">
       <label for="lcGoods">Marchandises ou services concernés</label>
       <textarea id="lcGoods" rows="3" maxlength="3000" style="width:100%" placeholder="Description des marchandises ou services"></textarea>
     </div>
@@ -791,7 +912,7 @@ input[type="datetime-local"]:focus{
     <div><label for="lcApprovedBy">Responsable autorisant l’émission</label><input id="lcApprovedBy" maxlength="200" placeholder="Nom du responsable habilité"></div>
     <div><label for="lcApprovalRef">Référence d’autorisation</label><input id="lcApprovalRef" maxlength="100" placeholder="Référence réelle et vérifiable"></div>
 
-<div class="lc-wide"><label for="lcHeadForeign">Chef du service des opérations étrangères</label><input id="lcHeadForeign" maxlength="200" placeholder="Nom du signataire habilité"></div>
+
 
   </div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
@@ -800,6 +921,9 @@ input[type="datetime-local"]:focus{
     <button type="button" id="lcPrintButton">Imprimer / Enregistrer en PDF</button>
     <button type="button" id="lcRequestPdfButton">PDF — Formulaire de demande</button>
     <button type="button" id="lcOfficialPdfButton" disabled title="Une lettre bancaire ne peut être émise que par la banque habilitée">Émission bancaire — indisponible</button>
+    <button type="button" class="primary" id="lcMt700GenerateButton">Construire le message MT700</button>
+    <button type="button" id="lcMt700CopyButton">Copier le MT700</button>
+    <button type="button" id="lcMt700PrintButton">Imprimer / PDF MT700</button>
   </div>
   <p class="muted" id="lcStatus" role="status" style="margin-top:10px">
     Complétez les champs puis enregistrez le dossier.
@@ -814,6 +938,18 @@ input[type="datetime-local"]:focus{
     <h2>Lettre de crédit documentaire irrévocable</h2>
     <div class="lc-status">BROUILLON INTERNE — NON ÉMIS</div>
     <p>Complétez les champs et sélectionnez « Actualiser l'aperçu ».</p>
+  </div>
+
+  <div class="lc-document" id="lcMt700Document" lang="en" dir="ltr" style="display:none">
+    <h2>SWIFT MT700 — MESSAGE PREVIEW</h2>
+
+    <p id="lcMt700Meta">Le message MT700 sera construit à partir des données du formulaire.</p>
+    <pre id="lcMt700Text" style="white-space:pre-wrap;overflow-wrap:anywhere;font-family:monospace;font-size:13px;line-height:1.65"></pre>
+    <p style="margin-top:24px;font-size:12px">
+      SPÉCIMEN INTERNE. Ce contenu est une préparation documentaire illustrative.
+      Il ne constitue ni un message FIN authentifié, ni une transmission SWIFT,
+      ni une confirmation ou émission bancaire.
+    </p>
   </div>
 </section>
 
@@ -6057,27 +6193,81 @@ check();
     ["lcApplicantBank","applicantBank"],["lcBeneficiaryBank","beneficiaryBank"],
     ["lcAmount","amount"],["lcCurrency","currency"],
     ["lcExpiry","expiry"],["lcPlace","place"],
+    ["lcCreditType","creditType"],["lcRules","applicableRules"],
+    ["lcAdvisingBank","advisingBank"],["lcAdvisingBic","advisingBic"],
+    ["lcConfirmingBank","confirmingBank"],["lcConfirmingBic","confirmingBic"],
+    ["lcNominatedBank","nominatedBank"],["lcNominatedBic","nominatedBic"],
+    ["lcAvailableBy","availableBy"],["lcDraftsAt","draftsAt"],
+    ["lcPartialShipments","partialShipments"],["lcTransshipment","transshipment"],
+    ["lcPlaceOfReceipt","placeOfReceipt"],["lcPortLoading","portOfLoading"],
+    ["lcPortDischarge","portOfDischarge"],["lcFinalDestination","finalDestination"],
+    ["lcLatestShipmentDate","latestShipmentDate"],["lcIncoterms","incoterms"],
+    ["lcPresentationPeriod","presentationPeriod"],
+    ["lcConfirmationInstructions","confirmationInstructions"],
+    ["lcBankCharges","bankCharges"],["lcAmountTolerance","amountTolerance"],
+    ["lcHeadForeign","headForeign"],
     ["lcGoods","goods"],["lcDocuments","documents"],["lcTerms","terms"]
   ];
+  let editingLcId = null;
+
   const labels = {
     fr:{title:"Lettre de crédit documentaire irrévocable",status:"BROUILLON INTERNE — NON ÉMIS",
       reference:"Référence interne",date:"Date du document",applicant:"Donneur d'ordre",
       beneficiary:"Bénéficiaire",applicantBank:"Banque du donneur d'ordre",
       beneficiaryBank:"Banque du bénéficiaire",amount:"Montant",currency:"Devise",
       expiry:"Date d'expiration",place:"Lieu d'expiration",goods:"Marchandises ou services",
-      documents:"Documents requis",terms:"Conditions complémentaires",country:"Pays"},
+      documents:"Documents requis",terms:"Conditions complémentaires",      creditType:"Nature du crédit",applicableRules:"Règles applicables",
+      advisingBank:"Banque notificatrice",advisingBic:"BIC banque notificatrice",
+      confirmingBank:"Banque confirmante",confirmingBic:"BIC banque confirmante",
+      nominatedBank:"Banque désignée",nominatedBic:"BIC banque désignée",
+      availableBy:"Crédit disponible par",draftsAt:"Traites tirées sur",
+      partialShipments:"Expéditions partielles",transshipment:"Transbordement",
+      placeOfReceipt:"Lieu de prise en charge",portOfLoading:"Port de chargement",
+      portOfDischarge:"Port de déchargement",finalDestination:"Destination finale",
+      latestShipmentDate:"Date limite d'expédition",incoterms:"Incoterms",
+      presentationPeriod:"Délai de présentation (jours)",
+      confirmationInstructions:"Instructions de confirmation",
+      bankCharges:"Frais bancaires",amountTolerance:"Tolérance du montant",
+      headForeign:"Chef du service des opérations étrangères",
+      country:"Pays"},
     en:{title:"Irrevocable Documentary Credit",status:"INTERNAL DRAFT — NOT ISSUED",
       reference:"Internal reference",date:"Document date",applicant:"Applicant",
       beneficiary:"Beneficiary",applicantBank:"Applicant's bank",
       beneficiaryBank:"Beneficiary's bank",amount:"Amount",currency:"Currency",
       expiry:"Expiry date",place:"Place of expiry",goods:"Goods or services",
-      documents:"Required documents",terms:"Additional conditions",country:"Country"},
+      documents:"Required documents",terms:"Additional conditions",      creditType:"Credit type",applicableRules:"Applicable rules",
+      advisingBank:"Advising bank",advisingBic:"Advising bank BIC",
+      confirmingBank:"Confirming bank",confirmingBic:"Confirming bank BIC",
+      nominatedBank:"Nominated bank",nominatedBic:"Nominated bank BIC",
+      availableBy:"Available by",draftsAt:"Drafts drawn on",
+      partialShipments:"Partial shipments",transshipment:"Transshipment",
+      placeOfReceipt:"Place of receipt",portOfLoading:"Port of loading",
+      portOfDischarge:"Port of discharge",finalDestination:"Final destination",
+      latestShipmentDate:"Latest shipment date",incoterms:"Incoterms",
+      presentationPeriod:"Presentation period (days)",
+      confirmationInstructions:"Confirmation instructions",
+      bankCharges:"Bank charges",amountTolerance:"Amount tolerance",
+      headForeign:"Head of foreign operations",
+      country:"Country"},
     ar:{title:"اعتماد مستندي غير قابل للإلغاء",status:"مسودة داخلية — غير صادر",
       reference:"المرجع الداخلي",date:"تاريخ المستند",applicant:"طالب فتح الاعتماد",
       beneficiary:"المستفيد",applicantBank:"بنك طالب الاعتماد",
       beneficiaryBank:"بنك المستفيد",amount:"المبلغ",currency:"العملة",
       expiry:"تاريخ الانتهاء",place:"مكان الانتهاء",goods:"البضائع أو الخدمات",
-      documents:"المستندات المطلوبة",terms:"الشروط الإضافية",country:"البلد"}
+      documents:"المستندات المطلوبة",terms:"الشروط الإضافية",      creditType:"نوع الاعتماد",applicableRules:"القواعد المطبقة",
+      advisingBank:"البنك المبلّغ",advisingBic:"رمز البنك المبلّغ",
+      confirmingBank:"البنك المعزّز",confirmingBic:"رمز البنك المعزّز",
+      nominatedBank:"البنك المسمّى",nominatedBic:"رمز البنك المسمّى",
+      availableBy:"طريقة إتاحة الاعتماد",draftsAt:"تُسحب الكمبيالات على",
+      partialShipments:"الشحنات الجزئية",transshipment:"إعادة الشحن",
+      placeOfReceipt:"مكان استلام البضائع",portOfLoading:"ميناء الشحن",
+      portOfDischarge:"ميناء التفريغ",finalDestination:"الوجهة النهائية",
+      latestShipmentDate:"آخر موعد للشحن",incoterms:"شروط التجارة الدولية",
+      presentationPeriod:"مدة تقديم المستندات بالأيام",
+      confirmationInstructions:"تعليمات التأكيد",
+      bankCharges:"المصاريف المصرفية",amountTolerance:"هامش المبلغ",
+      headForeign:"رئيس قسم العمليات الخارجية",
+      country:"البلد"}
   };
 
   function esc(value){
@@ -6127,6 +6317,172 @@ check();
       '</p>';
     $("lcStatus").textContent=ar?"تم تحديث المعاينة.":lang==="en"?"Preview updated.":"Aperçu actualisé.";
   }
+
+  // Constructeur MT700 interne : aucune connexion ni transmission SWIFT.
+  function lcMt700Value(id){
+    return String($(id)?.value || "").trim();
+  }
+
+  function lcMt700Date(value){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(value)) return "";
+    const [year,month,day] = value.split("-");
+    return year.slice(2) + month + day;
+  }
+
+  function lcMt700Clean(value){
+    return String(value || "")
+      .replace(/\r\n?/g,"\n")
+      .replace(/[ \t]+$/gm,"")
+      .trim();
+  }
+
+  function lcMt700Build(){
+    const reference = lcMt700Value("lcReference");
+    const issueDate = lcMt700Date(lcMt700Value("lcIssueDate"));
+    const expiryDate = lcMt700Date(lcMt700Value("lcExpiry"));
+    const applicant = lcMt700Clean(lcMt700Value("lcApplicant"));
+    const beneficiary = lcMt700Clean(lcMt700Value("lcBeneficiary"));
+    const amountText = lcMt700Value("lcAmount").replace(/\s/g,"").replace(",",".");
+    const currency = lcMt700Value("lcCurrency").toUpperCase();
+    const place = lcMt700Clean(lcMt700Value("lcPlace"));
+    const issuerBic = lcMt700Value("lcIssuerBic").toUpperCase();
+    const advisingBic = lcMt700Value("lcAdvisingBic").toUpperCase();
+    const confirmingBic = lcMt700Value("lcConfirmingBic").toUpperCase();
+    const nominatedBic = lcMt700Value("lcNominatedBic").toUpperCase();
+
+    const errors = [];
+    if(!reference) errors.push("Référence interne (20)");
+    if(!issueDate) errors.push("Date du document (31C)");
+    if(!expiryDate || !place) errors.push("Date et lieu d'expiration (31D)");
+    if(!applicant) errors.push("Donneur d'ordre (50)");
+    if(!beneficiary) errors.push("Bénéficiaire (59)");
+    if(!amountText || !Number.isFinite(Number(amountText)) || Number(amountText) <= 0)
+      errors.push("Montant positif valide (32B)");
+    if(!/^[A-Z]{3}$/.test(currency)) errors.push("Code devise ISO à trois lettres (32B)");
+    if(!lcMt700Value("lcGoods")) errors.push("Description des marchandises (45A)");
+    if(!lcMt700Value("lcDocuments")) errors.push("Documents requis (46A)");
+
+    const bicFields = [
+      ["BIC banque émettrice",issuerBic],
+      ["BIC banque notificatrice",advisingBic],
+      ["BIC banque confirmante",confirmingBic],
+      ["BIC banque désignée",nominatedBic]
+    ];
+    bicFields.forEach(([label,bic])=>{
+      if(bic && !/^[A-Z0-9]{8}([A-Z0-9]{3})?$/.test(bic))
+        errors.push(label + " : format invalide");
+    });
+
+    if(errors.length){
+      $("lcStatus").textContent =
+        "MT700 non construit. Vérifiez : " + errors.join(" ; ") + ".";
+      return null;
+    }
+
+    const amount = Number(amountText).toFixed(2).replace(".",",");
+    const lines = [];
+    const add = (tag,value) => {
+      const clean = lcMt700Clean(value);
+      if(clean) lines.push(":" + tag + ":" + clean);
+    };
+    const selectValue = id => lcMt700Value(id);
+
+    const creditType = selectValue("lcCreditType").toUpperCase();
+    const rules = selectValue("lcRules");
+    const availableBy = selectValue("lcAvailableBy").toUpperCase();
+    const nominatedBank = lcMt700Value("lcNominatedBank");
+    const advisingBank = lcMt700Value("lcAdvisingBank");
+    const confirmingBank = lcMt700Value("lcConfirmingBank");
+
+    lines.push(":27:1/1");
+    add("40A",creditType || "IRREVOCABLE");
+    add("20",reference);
+    add("31C",issueDate);
+    add("40E",rules || "UCP LATEST VERSION");
+    add("31D",expiryDate + place);
+    add("50",applicant);
+    add("59",beneficiary);
+    add("32B",currency + amount);
+
+    const tolerance = lcMt700Value("lcAmountTolerance");
+    if(tolerance) add("39A",tolerance.replace(/\s/g,""));
+
+    if(nominatedBic){
+      add("41A",nominatedBic + (availableBy ? "\n" + availableBy : ""));
+    } else if(nominatedBank){
+      add("41D",nominatedBank + (availableBy ? "\n" + availableBy : ""));
+    }
+
+    add("42C",lcMt700Value("lcDraftsAt"));
+    add("43P",lcMt700Value("lcPartialShipments"));
+    add("43T",lcMt700Value("lcTransshipment"));
+    add("44A",lcMt700Value("lcPlaceOfReceipt"));
+    add("44E",lcMt700Value("lcPortLoading"));
+    add("44F",lcMt700Value("lcPortDischarge"));
+    add("44B",lcMt700Value("lcFinalDestination"));
+
+    const latestShipment = lcMt700Date(lcMt700Value("lcLatestShipmentDate"));
+    add("44C",latestShipment);
+
+    let goods = lcMt700Value("lcGoods");
+    const incoterms = lcMt700Value("lcIncoterms");
+    if(incoterms) goods += "\nIncoterms: " + incoterms;
+    add("45A",goods);
+    add("46A",lcMt700Value("lcDocuments"));
+    add("47A",lcMt700Value("lcTerms"));
+
+    const presentationPeriod = lcMt700Value("lcPresentationPeriod");
+    if(presentationPeriod) add("48",presentationPeriod);
+
+    const confirmation = lcMt700Value("lcConfirmationInstructions");
+    if(confirmation) add("49",confirmation);
+
+    if(advisingBic) add("57A",advisingBic);
+    else if(advisingBank) add("57D",advisingBank);
+
+    if(confirmingBic) add("58A",confirmingBic);
+    else if(confirmingBank) add("58D",confirmingBank);
+
+    add("71B",lcMt700Value("lcBankCharges"));
+
+    const disclaimer =
+      "SPÉCIMEN INTERNE — NON TRANSMIS SUR SWIFT — NON ÉMIS";
+    $("lcMt700Text").textContent = lines.join("\n");
+    $("lcMt700Meta").textContent =
+      disclaimer + " | Référence de travail : " + reference +
+      " | Banque déclarée : " + lcMt700Value("lcIssuerBank") +
+      (issuerBic ? " | BIC déclaré : " + issuerBic : "");
+
+    $("lcMt700Document").style.display = "block";
+    $("lcMt700Document").scrollIntoView({behavior:"smooth",block:"start"});
+    $("lcStatus").textContent =
+      "Aperçu MT700 construit localement. Aucune transmission SWIFT effectuée.";
+    return lines.join("\n");
+  }
+
+  $("lcMt700GenerateButton").addEventListener("click",lcMt700Build);
+
+  $("lcMt700CopyButton").addEventListener("click",async ()=>{
+    const message = lcMt700Build();
+    if(!message) return;
+    try{
+      await navigator.clipboard.writeText(message);
+      $("lcStatus").textContent =
+        "Message MT700 copié. Spécimen interne non transmis.";
+    }catch(error){
+      $("lcStatus").textContent =
+        "Copie automatique indisponible. Sélectionnez le texte de l'aperçu pour le copier.";
+    }
+  });
+
+  $("lcMt700PrintButton").addEventListener("click",()=>{
+    const message = lcMt700Build();
+    if(!message) return;
+    document.body.classList.add("lc-print-mt700");
+    window.print();
+    document.body.classList.remove("lc-print-mt700");
+  });
+
   country.addEventListener("change",syncLanguages);
   language.addEventListener("change",render);
   fields.forEach(([id])=>$(id).addEventListener("input",render));
@@ -6136,98 +6492,35 @@ check();
     render();
     window.print();
   });
-  function printCreditDocument(official){
+  function printCreditDocument(){
     render();
 
     const lang = language.value;
     const ar = lang === "ar";
     const en = lang === "en";
-
-    if (official && (
-      !$("lcApprovedBy").value.trim() ||
-      !$("lcApprovalRef").value.trim() ||
-      !$("lcHeadForeign").value.trim()
-    )){
-      $("lcStatus").textContent = ar
-        ? "يرجى تعبئة حقول التفويض الثلاثة."
-        : en
-          ? "Complete all three authorization fields first."
-          : "Renseignez les trois champs d’autorisation avant de continuer.";
-      return;
-    }
-
     const doc = $("lcDocument");
     const heading = doc.querySelector("h2");
     const status = doc.querySelector(".lc-status");
     const disclaimer = doc.querySelector("p");
 
-    heading.textContent = official
-      ? (ar ? "خطاب اعتماد مستندي رسمي موجّه إلى المستفيد"
-        : en ? "Official Documentary Credit Letter for the Beneficiary"
-        : "Lettre de crédit officielle destinée au bénéficiaire")
-      : (ar ? "استمارة طلب اعتماد مستندي"
-        : en ? "Documentary Credit Application Form"
-        : "Formulaire de demande de crédit documentaire");
+    heading.textContent = ar
+      ? "استمارة طلب اعتماد مستندي"
+      : en
+        ? "Documentary Credit Application Form"
+        : "Formulaire de demande de crédit documentaire";
 
-    status.textContent = official
-      ? (ar ? "رهناً بالتحقق والإصدار الفعلي من البنك"
-        : en ? "Subject to bank validation and actual issuance"
-        : "Sous réserve de validation et d’émission par la banque")
-      : (ar ? "استمارة طلب — لا تمثل اعتماداً بنكياً صادراً"
-        : en ? "Application form — not an issued bank credit"
-        : "Formulaire de demande — ne constitue pas un crédit émis");
+    status.textContent = ar
+      ? "استمارة طلب — لا تمثل اعتماداً بنكياً صادراً"
+      : en
+        ? "Application form — NOT ISSUED"
+        : "Formulaire de demande — NON ÉMIS";
 
     if (disclaimer) {
-      disclaimer.textContent = official
-        ? (ar
-          ? "لا يشكل هذا المستند التزاماً بنكياً قبل اعتماده وإصداره فعلياً من البنك."
-          : en
-            ? "This document does not constitute a bank undertaking unless validated and formally issued by the bank."
-            : "Ce document ne constitue pas un engagement bancaire avant sa validation et son émission officielle par la banque.")
-        : (ar
-          ? "تخضع هذه الطلبات لمراجعة البنك وموافقته."
-          : en
-            ? "This application is subject to review and approval by the bank."
-            : "Cette demande reste soumise à l’examen et à l’approbation de la banque.");
-    }
-
-    if (official) {
-      const extra = document.createElement("div");
-      extra.style.cssText = "margin-top:24px;break-inside:avoid";
-      const approvedLabel = ar ? "المسؤول عن الإذن بالإصدار"
-        : en ? "Issuance authorization by"
-        : "Responsable autorisant l’émission";
-      const refLabel = ar ? "مرجع التفويض"
-        : en ? "Authorization reference"
-        : "Référence d’autorisation";
-      extra.innerHTML =
-        '<div class="lc-doc-row"><span class="lc-doc-label">' +
-        esc(approvedLabel) + ': </span>' +
-        esc($("lcApprovedBy").value.trim()) + '</div>' +
-        '<div class="lc-doc-row"><span class="lc-doc-label">' +
-        esc(refLabel) + ': </span>' +
-        esc($("lcApprovalRef").value.trim()) + '</div>';
-      doc.appendChild(extra);
-
-      const signatures = document.createElement("div");
-      signatures.style.cssText =
-        "display:flex;flex-wrap:wrap;gap:30px;margin-top:55px;break-inside:avoid";
-      signatures.innerHTML =
-        '<div style="flex:1;min-width:220px;min-height:105px;border-top:1px solid #52645e;padding-top:8px">' +
-        esc(ar ? "رئيس قسم العمليات الخارجية" :
-          en ? "Head of Foreign Operations" :
-          "Chef du service des opérations étrangères") +
-        '<br><br>' + esc($("lcHeadForeign").value.trim()) + '</div>' +
-        '<div style="flex:1;min-width:220px;min-height:105px;border-top:1px solid #52645e;padding-top:8px">' +
-        esc(ar ? "التوقيع المعتمد وختم البنك" :
-          en ? "Authorized signature and bank stamp" :
-          "Signature autorisée et cachet bancaire") +
-        '<br><br>' +
-        esc(ar ? "يُستكمل من قبل البنك" :
-          en ? "To be completed by the bank" :
-          "À compléter par la banque") +
-        '</div>';
-      doc.appendChild(signatures);
+      disclaimer.textContent = ar
+        ? "هذا النموذج تحضيري ولا يمثل اعتماداً بنكياً صادراً أو التزاماً مالياً من البنك."
+        : en
+          ? "This is a preparatory application form. It is not an issued bank credit and creates no bank financial undertaking."
+          : "Ce formulaire est préparatoire. Il ne constitue pas une lettre de crédit bancaire émise et ne crée aucun engagement financier de la banque.";
     }
 
     window.print();
@@ -6235,12 +6528,11 @@ check();
   }
 
   $("lcRequestPdfButton").addEventListener("click", () =>
-    printCreditDocument(false)
+    printCreditDocument()
   );
 
-  $("lcOfficialPdfButton").addEventListener("click", () =>
-    printCreditDocument(true)
-  );
+
+
 
 
   // Enregistrement sécurisé du dossier dans la base BID.
@@ -6262,6 +6554,10 @@ check();
         'Montant : ' + esc(Number(row.amount).toLocaleString("fr-FR")) +
         ' ' + esc(row.currency) + '<br>' +
         'Statut : ' + esc(row.status) + '<br>' +
+        'Banque du bénéficiaire : ' + esc(row.beneficiary_bank || "—") + '<br>' +
+        '<button type="button" class="lc-edit" data-lc-id="' +
+        String(Number(row.id)) +
+        '" style="margin-top:8px">Modifier</button> ' +
         '<button type="button" class="lc-download-pdf" data-lc-id="' +
         String(Number(row.id)) +
         '" style="margin-top:8px">Télécharger le PDF avec QR</button> ' +
@@ -6278,6 +6574,90 @@ check();
   $("lcSavedList").addEventListener("click", async (event) => {
     const pdfButton = event.target.closest(".lc-download-pdf");
     const deleteButton = event.target.closest(".lc-delete");
+    const editButton = event.target.closest(".lc-edit");
+
+    if (editButton) {
+      const id = Number(editButton.dataset.lcId);
+      if (!Number.isInteger(id) || id < 1) return;
+
+      const status = $("lcStatus");
+      editButton.disabled = true;
+
+      try {
+        const result = await api("/api/admin/documentary-credits/" + id);
+        const row = result.credit;
+        if (!row) throw new Error("Dossier introuvable.");
+
+        country.value = row.country || "ma";
+        syncLanguages();
+
+        language.value = row.language || language.value;
+
+        const values = {
+          lcIssuerBank: row.issuer_bank,
+          lcIssuerAddress: row.issuer_address,
+          lcIssuerBic: row.issuer_bic,
+          lcIssuerBranch: row.issuer_branch,
+          lcReference: row.reference,
+          lcIssueDate: row.issue_date,
+          lcApplicant: row.applicant_name,
+          lcBeneficiary: row.beneficiary_name,
+          lcApplicantBank: row.applicant_bank,
+          lcBeneficiaryBank: row.beneficiary_bank,
+          lcAmount: row.amount,
+          lcCurrency: row.currency,
+          lcExpiry: row.expiry_date,
+          lcPlace: row.presentation_place,
+          lcCreditType: row.credit_type,
+          lcRules: row.applicable_rules,
+          lcAdvisingBank: row.advising_bank,
+          lcAdvisingBic: row.advising_bank_bic,
+          lcConfirmingBank: row.confirming_bank,
+          lcConfirmingBic: row.confirming_bank_bic,
+          lcNominatedBank: row.nominated_bank,
+          lcNominatedBic: row.nominated_bank_bic,
+          lcAvailableBy: row.available_by,
+          lcDraftsAt: row.drafts_at,
+          lcPartialShipments: row.partial_shipments,
+          lcTransshipment: row.transshipment,
+          lcPlaceOfReceipt: row.place_of_receipt,
+          lcPortLoading: row.port_of_loading,
+          lcPortDischarge: row.port_of_discharge,
+          lcFinalDestination: row.final_destination,
+          lcLatestShipmentDate: row.latest_shipment_date,
+          lcIncoterms: row.incoterms,
+          lcPresentationPeriod: row.presentation_period_days,
+          lcConfirmationInstructions: row.confirmation_instructions,
+          lcBankCharges: row.bank_charges,
+          lcAmountTolerance: row.amount_tolerance,
+          lcHeadForeign: row.head_foreign,
+          lcGoods: row.goods_description,
+          lcDocuments: row.required_documents,
+          lcTerms: row.terms_conditions,
+          lcApprovedBy: row.approval_name,
+          lcApprovalRef: row.approval_reference
+        };
+
+        Object.entries(values).forEach(([fieldId, value]) => {
+          const element = $(fieldId);
+          if (element) element.value = value == null ? "" : String(value);
+        });
+
+        $("lcReference").readOnly = true;
+        editingLcId = id;
+        $("lcSaveButton").textContent = "Enregistrer les modifications";
+        status.textContent = "Modification du dossier " + row.reference +
+          " — les changements seront ajoutés à son historique.";
+
+        render();
+        $("lcDocument").scrollIntoView({behavior:"smooth",block:"start"});
+      } catch (error) {
+        status.textContent = error.message || "Impossible de charger ce dossier LC.";
+      } finally {
+        editButton.disabled = false;
+      }
+      return;
+    }
 
     if (pdfButton) {
       const id = Number(pdfButton.dataset.lcId);
@@ -6343,6 +6723,29 @@ check();
       issue_date: $("lcIssueDate").value,
       expiry_date: $("lcExpiry").value,
       presentation_place: $("lcPlace").value.trim(),
+      credit_type: $("lcCreditType").value,
+      applicable_rules: $("lcRules").value,
+      advising_bank: $("lcAdvisingBank").value.trim(),
+      advising_bank_bic: $("lcAdvisingBic").value.trim(),
+      confirming_bank: $("lcConfirmingBank").value.trim(),
+      confirming_bank_bic: $("lcConfirmingBic").value.trim(),
+      nominated_bank: $("lcNominatedBank").value.trim(),
+      nominated_bank_bic: $("lcNominatedBic").value.trim(),
+      available_by: $("lcAvailableBy").value,
+      drafts_at: $("lcDraftsAt").value.trim(),
+      partial_shipments: $("lcPartialShipments").value,
+      transshipment: $("lcTransshipment").value,
+      place_of_receipt: $("lcPlaceOfReceipt").value.trim(),
+      port_of_loading: $("lcPortLoading").value.trim(),
+      port_of_discharge: $("lcPortDischarge").value.trim(),
+      final_destination: $("lcFinalDestination").value.trim(),
+      latest_shipment_date: $("lcLatestShipmentDate").value,
+      incoterms: $("lcIncoterms").value.trim(),
+      presentation_period_days: $("lcPresentationPeriod").value,
+      confirmation_instructions: $("lcConfirmationInstructions").value,
+      bank_charges: $("lcBankCharges").value.trim(),
+      amount_tolerance: $("lcAmountTolerance").value.trim(),
+      head_foreign: $("lcHeadForeign").value.trim(),
       goods_description: $("lcGoods").value.trim(),
       required_documents: $("lcDocuments").value.trim(),
       terms_conditions: $("lcTerms").value.trim(),
@@ -6359,23 +6762,40 @@ check();
     status.textContent = "Enregistrement du dossier LC...";
 
     try {
-      const result = await api("/api/admin/documentary-credits", {
-        method: "POST",
-        body: JSON.stringify(payload)
-      });
+      let result;
 
-      $("lcReference").value = result.reference;
-      $("lcReference").readOnly = true;
-      button.textContent = "Dossier enregistré";
-      status.textContent = "Dossier enregistré : " + result.reference +
-        ". Brouillon interne — aucune lettre bancaire émise.";
+      if (editingLcId !== null) {
+        result = await api("/api/admin/documentary-credits/" + editingLcId, {
+          method: "PATCH",
+          body: JSON.stringify(payload)
+        });
+
+        button.textContent = "Enregistrer les modifications";
+        status.textContent = result.unchanged
+          ? "Aucune modification détectée pour ce dossier."
+          : "Modifications enregistrées dans l’historique du dossier " +
+            $("lcReference").value + ".";
+      } else {
+        result = await api("/api/admin/documentary-credits", {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+
+        $("lcReference").value = result.reference;
+        $("lcReference").readOnly = true;
+        button.textContent = "Dossier enregistré";
+        status.textContent = "Dossier enregistré : " + result.reference +
+          ". Dossier interne — aucune lettre bancaire émise.";
+      }
+
       render();
       await loadLcList();
     } catch (error) {
-      button.disabled = false;
       status.textContent = error.error
         ? "Enregistrement refusé : " + error.error
         : (error.message || "Erreur lors de l'enregistrement.");
+    } finally {
+      button.disabled = false;
     }
   });
 

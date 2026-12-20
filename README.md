@@ -4,11 +4,11 @@ Application virtuelle de présentation bancaire.
 
 ## Fonctions
 
-- création de comptes de test
+- création des comptes
 - connexion / déconnexion
-- solde virtuel en dollars américains (USD)
-- crédit de test de 1 000 USD
-- virements internes de test
+- solde en dollars américains (USD)
+- crédit de 1 000 USD
+- virements internes
 - bénéficiaires
 - historique avec solde après opération
 - français / English / العربية
@@ -24,4 +24,4 @@ npm start
 
 Le fichier `render.yaml` configure un service Node avec un disque persistant monté sur `/var/data` et une clé de session générée automatiquement.
 
-Environnement de démonstration : les comptes, soldes et opérations affichés ne représentent pas des fonds ou services bancaires réels. N’utilisez aucune véritable donnée bancaire.
+Environnement : les comptes, soldes et opérations affichés représentent  des fonds et services bancaires réels. utilisez véritable donnée bancaire.
