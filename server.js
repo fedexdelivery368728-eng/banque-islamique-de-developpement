@@ -409,6 +409,14 @@ db.prepare(`
  WHERE verification_token=''
 `).run();
 
+// Migration additive : pays du bénéficiaire, sans suppression des dossiers existants.
+const beneficiaryCountryColumn = db.prepare(
+ "PRAGMA table_info(documentary_credits)"
+).all();
+if (!beneficiaryCountryColumn.some(column => column.name === 'beneficiary_country')) {
+ db.exec("ALTER TABLE documentary_credits ADD COLUMN beneficiary_country TEXT NOT NULL DEFAULT ''");
+}
+
 // Migration additive MT700 : les anciens dossiers sont conservés.
 const LC_MT700_COLUMNS = {
  credit_type: "TEXT NOT NULL DEFAULT 'IRREVOCABLE'",
@@ -7008,7 +7016,7 @@ const LC_STATUSES_V1 = [
 const LC_FIELDS_V1 = [
  'country','language',
  'issuer_bank','issuer_address','issuer_bic','issuer_branch',
- 'applicant_name','beneficiary_name',
+ 'applicant_name','beneficiary_name','beneficiary_country',
  'applicant_bank','beneficiary_bank',
  'currency','issue_date','expiry_date','presentation_place',
  'credit_type','applicable_rules',
@@ -7096,7 +7104,7 @@ app.get('/api/admin/documentary-credits',adminAuth,(req,res)=>{
  try {
   const rows=db.prepare(`
    SELECT id,reference,country,issuer_bank,applicant_name,
-    beneficiary_name,beneficiary_bank,amount,currency,status,created_at,updated_at
+    beneficiary_name,beneficiary_country,beneficiary_bank,amount,currency,status,created_at,updated_at
    FROM documentary_credits
    ORDER BY id DESC
   `).all();
@@ -7288,6 +7296,7 @@ async function generateDocumentaryCreditPdf(row) {
  field('Donneur d’ordre',row.applicant_name);
  field('Banque du donneur d’ordre',row.applicant_bank);
  field('Bénéficiaire',row.beneficiary_name);
+ field('Pays du bénéficiaire',row.beneficiary_country);
  field('Banque du bénéficiaire',row.beneficiary_bank);
 
  section('STRUCTURE DU CRÉDIT — RÉFÉRENCES MT700');
