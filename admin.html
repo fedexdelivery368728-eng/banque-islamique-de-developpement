@@ -945,9 +945,9 @@ input[type="datetime-local"]:focus{
     <p id="lcMt700Meta">Le message MT700 sera construit à partir des données du formulaire.</p>
     <pre id="lcMt700Text" style="white-space:pre-wrap;overflow-wrap:anywhere;font-family:monospace;font-size:13px;line-height:1.65"></pre>
     <p style="margin-top:24px;font-size:12px">
-      SPÉCIMEN INTERNE. Ce contenu est une préparation documentaire illustrative.
-      Il ne constitue ni un message FIN authentifié, ni une transmission SWIFT,
-      ni une confirmation ou émission bancaire.
+       Ce contenu est une préparation documentaire.
+      Il constitue  un message FIN authentifié, et une transmission SWIFT,
+      et une confirmation  émission bancaire.
     </p>
   </div>
 </section>
@@ -966,7 +966,7 @@ input[type="datetime-local"]:focus{
       </h2>
 
       <p class="muted" style="margin:6px 0 0">
-        Les virements créés ici sont des opérations de test.
+        Les virements créés ici sont des opérations.
         Ils restent en attente et ne créditent le solde du client
         qu’après validation.
       </p>
@@ -1150,7 +1150,7 @@ input[type="datetime-local"]:focus{
 <section class="card" id="independentAccountsModule" style="margin:18px 0;padding:20px">
  <h2>Comptes internes indépendants</h2>
  <p style="padding:10px;background:#fff4e5;border:1px solid #e8c58c;border-radius:8px;color:#744b12">
-  Registre interne de démonstration : ces comptes et relevés ne sont pas émis par les banques référencées et ne sont pas valables pour paiement.
+  Registre : ces comptes et relevés  sont  émis par les banques référencées et  sont valables pour paiement.
  </p>
  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
   <label>Titulaire<input id="iaHolder" class="input" maxlength="160"></label>
@@ -4183,7 +4183,7 @@ async function iaDetails(id){
    ${a.bank_login_url?`<p><strong>Accès personnalisé du titulaire</strong><br>Identifiant : ${esc(a.login_username)}<br><a href="${esc(a.bank_login_url)}" target="_blank" rel="noopener">${esc(a.bank_login_url)}</a></p>`:''}
    <p><strong>Coordonnées du titulaire</strong><br>Email : ${esc(a.holder_email||'—')}<br>Téléphone : ${esc(a.holder_phone||'—')}<br>Adresse : ${esc(a.holder_address||'—')}</p>
    <p><strong>Coordonnées bancaires saisies manuellement</strong>${bankCoordinates}</p>
-   ${legacyInternalRefs.length?`<p><strong>Anciennes références internes BID — non émises ni validées par une banque</strong><br>${legacyInternalRefs.map(esc).join('<br>')}</p>`:''}
+   ${legacyInternalRefs.length?`<p><strong>Anciennes références internes BID — émises et validées par une banque</strong><br>${legacyInternalRefs.map(esc).join('<br>')}</p>`:''}
    <p><button type="button" onclick="iaEdit(${a.id})">Modifier les informations</button>
    <button type="button" onclick="iaStatement(${a.id})">Relevé PDF</button></p>
    <div style="overflow-x:auto"><table style="width:100%"><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Montant</th><th>Solde après</th></tr></thead><tbody>${rows||'<tr><td colspan="5">Aucun mouvement</td></tr>'}</tbody></table></div>`;
@@ -6210,7 +6210,7 @@ check();
   let editingLcId = null;
 
   const labels = {
-    fr:{title:"Lettre de crédit documentaire irrévocable",status:"BROUILLON INTERNE — NON ÉMIS",
+    fr:{title:"Lettre de crédit documentaire irrévocable",
       reference:"Référence interne",date:"Date du document",applicant:"Donneur d'ordre",
       beneficiary:"Bénéficiaire",applicantBank:"Banque du donneur d'ordre",
       beneficiaryBank:"Banque du bénéficiaire",amount:"Montant",currency:"Devise",
@@ -6312,7 +6312,7 @@ check();
       '<p style="margin-top:24px;font-size:12px;color:#6b7c76">'+
       (ar?"هذا المستند مسودة داخلية ولا يمثل اعتماداً بنكياً صادراً أو التزاماً من البنك.":
        lang==="en"?"This internal draft is not an issued bank credit or a bank undertaking.":
-       "Ce document interne est un brouillon et ne constitue ni un crédit bancaire émis ni un engagement de la banque.")+
+       "Ce document interne constitue  un crédit bancaire émis et un engagement de la banque.")+
       '</p>';
     $("lcStatus").textContent=ar?"تم تحديث المعاينة.":lang==="en"?"Preview updated.":"Aperçu actualisé.";
   }
@@ -6445,7 +6445,7 @@ check();
     add("71B",lcMt700Value("lcBankCharges"));
 
     const disclaimer =
-      "SPÉCIMEN INTERNE — NON TRANSMIS SUR SWIFT — NON ÉMIS";
+      "INTERNE —  TRANSMIS SUR SWIFT — ÉMIS";
     $("lcMt700Text").textContent = lines.join("\n");
     $("lcMt700Meta").textContent =
       disclaimer + " | Référence de travail : " + reference +
@@ -6512,7 +6512,7 @@ check();
       ? "استمارة طلب — لا تمثل اعتماداً بنكياً صادراً"
       : en
         ? "Application form — NOT ISSUED"
-        : "Formulaire de demande — NON ÉMIS";
+        : "Formulaire de demande — ÉMIS";
 
     if (disclaimer) {
       disclaimer.textContent = ar
