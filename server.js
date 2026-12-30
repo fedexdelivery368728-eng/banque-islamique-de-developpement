@@ -527,7 +527,7 @@ ensureIndependentAccountColumn('bank_rib_key',"TEXT NOT NULL DEFAULT ''");
 const BankCountryCodes={
  'Maroc':'MA','Cameroun':'CM','France':'FR','Émirats arabes unis':'AE',
  'Canada':'CA','États-Unis':'US','Israël':'IL','Royaume-Uni':'GB',
- 'Îles Caïmans':'KY','Arabie saoudite':'SA','Qatar':'QA'
+ 'Îles Caïmans':'KY','Arabie saoudite':'SA','Suisse':'CH','Qatar':'QA'
 };
 function independentCoordinates(country,bank,reference){
  const token=value=>String(value||'').normalize('NFD')
@@ -686,6 +686,13 @@ const INDEPENDENT_BANK_COUNTRY_RULES={
     {key:'bic',label:'BIC / SWIFT',type:'bic',required:true},
     {key:'iban',label:'IBAN saoudien (24 caractères)',pattern:'^SA\\d{22}$',type:'iban',required:true}
   ],source:'https://www.swift.com/swift-resource/9606/download',note:'L’identifiant banque est intégré à l’IBAN; le numéro de compte n’est pas redemandé séparément.'},
+  'Suisse':{banks:['UBS Switzerland AG','Zürcher Kantonalbank (ZKB)'],bicCountry:'CH',fields:[
+    {key:'bic',label:'BIC / SWIFT',type:'bic',required:true},
+    {key:'iban',label:'IBAN suisse (21 caractères)',pattern:'^CH\\d{19}$',type:'iban',required:true}
+  ],source:'https://www.six-group.com/en/products-services/banking-services/payment-standardization/standards/iban.html',note:'L’IBAN suisse comporte 21 caractères et commence par CH. Le clearing est intégré à l’IBAN. Saisir les coordonnées fournies par la banque.',bankOverrides:{
+    'UBS Switzerland AG':{bic:'UBSWCHZH80A',extraSource:'https://www.ubs.com/ch/en/help/payments/iban.html'},
+    'Zürcher Kantonalbank (ZKB)':{bic:'ZKBKCHZZ80A',extraSource:'https://www.zkb.ch/en/legal/general-information.html'}
+  }},
   'Qatar':{banks:['Qatar National Bank (QNB)','Commercial Bank of Qatar'],bicCountry:'QA',fields:[
     {key:'bic',label:'BIC / SWIFT',type:'bic',required:true},
     {key:'iban',label:'IBAN qatari (29 caractères)',pattern:'^QA\\d{2}[A-Z]{4}[A-Z0-9]{21}$',type:'iban',required:true}
@@ -710,20 +717,57 @@ function independentBankCoordinateFormat(country,bank){
   });
   return {...rule,fields,bank,override};
 }
+function independentIbanChecksumValid(value){
+  const iban=String(value||'').replace(/\s+/g,'').toUpperCase();
+  if(!/^[A-Z]{2}\d{2}[A-Z0-9]+$/.test(iban))return false;
+  const rearranged=iban.slice(4)+iban.slice(0,4);
+  let remainder=0;
+  for(const char of rearranged){
+    const digits=char>='A'&&char<='Z'
+      ?String(char.charCodeAt(0)-55):char;
+    for(const digit of digits){
+      remainder=(remainder*10+Number(digit))%97;
+    }
+  }
+  return remainder===1;
+}
+
 function validateIndependentBankCoordinates(country,bank,details={}){
   const format=independentBankCoordinateFormat(country,bank);
   if(!format)return {ok:false,error:'BANK_COORDINATE_RULE_NOT_FOUND'};
+
   const values={};
+
   for(const field of format.fields){
     const raw=String(details[field.key]??'').trim();
-    const compact=field.type==='iban'||field.type==='bic'||field.key==='rib'||field.key==='transit_number'||field.key==='institution_number'||field.key==='bank_code'||field.key==='branch_code'||field.key==='rib_key'
+    const compact=field.type==='iban'||field.type==='bic'||
+      field.key==='rib'||field.key==='transit_number'||
+      field.key==='institution_number'||field.key==='bank_code'||
+      field.key==='branch_code'||field.key==='rib_key'
       ?raw.replace(/\s+/g,'').toUpperCase():raw;
-    if(field.required&&!compact)return {ok:false,error:'BANK_FIELD_REQUIRED',field:field.key};
+
+    if(field.required&&!compact){
+      return {ok:false,error:'BANK_FIELD_REQUIRED',field:field.key};
+    }
+
+    if(country==='Suisse'&&compact&&field.pattern&&!new RegExp(field.pattern).test(compact)){
+      return {ok:false,error:'BANK_FIELD_FORMAT_INVALID',field:field.key};
+    }
+
+    if(country==='Suisse'&&compact&&field.expectedValue&&compact!==field.expectedValue){
+      return {ok:false,error:'BANK_FIELD_BANK_MISMATCH',field:field.key};
+    }
+
+    if(country==='Suisse'&&field.key==='iban'&&compact&&
+       !independentIbanChecksumValid(compact)){
+      return {ok:false,error:'INVALID_IBAN_CHECKSUM',field:field.key};
+    }
+
     values[field.key]=compact;
   }
+
   return {ok:true,format,values};
 }
-
 async function sendInfobipSms({to, text}){
 
   const baseUrl =
@@ -4261,6 +4305,7 @@ app.post('/api/admin/external-transfers',adminAuth,(req,res)=>{
       'Royaume-Uni': {bic:'GB', required:['bic','iban','transit_number','account_number'], patterns:{iban:/^GB\d{2}[A-Z]{4}\d{14}$/,transit_number:/^\d{6}$/,account_number:/^\d{8}$/}},
       'Îles Caïmans': {bic:'KY', required:['bic','account_number'], patterns:{account_number:/^\d{1,13}$/}},
       'Arabie saoudite': {bic:'SA', required:['bic','iban'], patterns:{iban:/^SA\d{22}$/}},
+      'Suisse': {bic:'CH', required:['bic','iban'], patterns:{iban:/^CH\d{19}$/}},
       'Qatar': {bic:'QA', required:['bic','iban'], patterns:{iban:/^QA\d{2}[A-Z]{4}[A-Z0-9]{21}$/}}
     };
 

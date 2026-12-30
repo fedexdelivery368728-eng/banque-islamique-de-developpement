@@ -4026,6 +4026,13 @@ const INDEPENDENT_BANK_FIELD_RULES_V1={
   {key:'bic',label:'BIC / SWIFT',kind:'bic',required:true,maxLength:11},
   {key:'iban',label:'IBAN saoudien (24 caractères)',pattern:'^SA\\d{22}$',kind:'iban',required:true,maxLength:24}
  ],source:'https://www.swift.com/swift-resource/9606/download',note:'L’identifiant bancaire est inclus dans l’IBAN; ne pas saisir de numéro de compte séparé à partir de celui-ci.'},
+ 'Suisse':{banks:['UBS Switzerland AG','Zürcher Kantonalbank (ZKB)'],bicCountry:'CH',fields:[
+  {key:'bic',label:'BIC / SWIFT',kind:'bic',required:true,maxLength:11},
+  {key:'iban',label:'IBAN suisse (21 caractères)',pattern:'^CH\\d{19}$',kind:'iban',required:true,maxLength:21}
+ ],source:'https://www.six-group.com/en/products-services/banking-services/payment-standardization/standards/iban.html',note:'L’IBAN suisse comporte 21 caractères et commence par CH. Le clearing est intégré à l’IBAN. Saisir exclusivement les coordonnées fournies par la banque.',bankOverrides:{
+  'UBS Switzerland AG':{bic:'UBSWCHZH80A',source:'https://www.ubs.com/ch/en/help/payments/iban.html'},
+  'Zürcher Kantonalbank (ZKB)':{bic:'ZKBKCHZZ80A',source:'https://www.zkb.ch/en/legal/general-information.html'}
+ }},
  'Qatar':{banks:['Qatar National Bank (QNB)','Commercial Bank of Qatar'],bicCountry:'QA',fields:[
   {key:'bic',label:'BIC / SWIFT',kind:'bic',required:true,maxLength:11},
   {key:'iban',label:'IBAN qatari (29 caractères)',pattern:'^QA\\d{2}[A-Z]{4}[A-Z0-9]{21}$',kind:'iban',required:true,maxLength:29}
@@ -4101,15 +4108,20 @@ function renderCatalogBankAccountFields(containerId,country,bankName,values={},i
  if(!format){container.innerHTML='';return;}
  const makeField=(key,label,pattern,value,readOnly=false)=>{
    const fixedLength=Number(/\\d\{(\d+)\}/.exec(pattern||'')?.[1]||0);
-   const maxLength=key==='local_bic'?format.localBic.length:fixedLength||13;
-   return `<label>${esc(label)}<input id="${idPrefix}_${key}" data-bank-field="${key}" inputmode="numeric" autocomplete="off" maxlength="${maxLength}" pattern="${esc(pattern||'')}" value="${esc(value||'')}" ${readOnly?'readonly':''}></label>`;
+   const maxLength=key==='iban'?21:key==='local_bic'?format.localBic.length:fixedLength||13;
+   const inputMode=key==='iban'?'text':'numeric';
+   return `<label>${esc(label)}<input id="${idPrefix}_${key}" data-bank-field="${key}" inputmode="${inputMode}" autocomplete="off" maxlength="${maxLength}" pattern="${esc(pattern||'')}" value="${esc(value||'')}" ${readOnly?'readonly':''}></label>`;
  };
  let fields=makeField('local_bic','BIC de la banque locale (publié)',null,values.local_bic||format.localBic,true);
- if(format.transitPattern){
-   fields+=makeField('transit_number',format.transitLabel,format.transitPattern,values.transit_number);
-   fields+=makeField('institution_number','Numéro d’institution (fixe)',null,format.institutionNumber,true);
+ if(format.ibanPattern){
+   fields+=makeField('iban',format.ibanLabel,format.ibanPattern,values.iban);
+ }else{
+   if(format.transitPattern){
+     fields+=makeField('transit_number',format.transitLabel,format.transitPattern,values.transit_number);
+     fields+=makeField('institution_number','Numéro d’institution (fixe)',null,format.institutionNumber,true);
+   }
+   fields+=makeField('account_number',format.accountLabel,format.accountPattern,values.account_number);
  }
- fields+=makeField('account_number',format.accountLabel,format.accountPattern,values.account_number);
  container.innerHTML=`<section style="border:1px solid #cbd8d2;border-radius:8px;padding:10px;background:#f6faf8">
    <strong>Coordonnées fournies par la banque — aucune valeur n’est générée</strong>
    <div class="small" style="margin:5px 0 8px">${esc(format.transitRule)}</div>
@@ -4140,7 +4152,7 @@ function validateCatalogBankAccountFields(containerId){
 const iaCountryCodes={
  'Maroc':'MA','Cameroun':'CM','France':'FR','Émirats arabes unis':'AE',
  'Canada':'CA','États-Unis':'US','Israël':'IL','Royaume-Uni':'GB',
- 'Îles Caïmans':'KY','Arabie saoudite':'SA','Qatar':'QA'
+ 'Îles Caïmans':'KY','Arabie saoudite':'SA','Suisse':'CH','Qatar':'QA'
 };
 function iaBankCoordinates(country,bank,reference='APERÇU'){
  const token=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
@@ -6974,6 +6986,20 @@ const ISSUER_BANK_CATALOG_V1 = [
     {name:"Saudi National Bank", address:"King Fahd Road, Al Aqeeq, Riyad, Arabie saoudite", domain:"alahli.com"},
     {name:"Al Rajhi Bank", address:"8467 King Fahd Road, Al Muruj, Riyad, Arabie saoudite", domain:"alrajhibank.com.sa"}
   ]},
+  {country:"Suisse", banks:[
+    {name:"UBS Switzerland AG", address:"Bahnhofstrasse 45, 8048 Zürich, Suisse", domain:"ubs.com", accountFormat:{
+      localBic:"UBSWCHZH80A", ibanPattern:"^CH\\d{19}$",
+      ibanLabel:"IBAN suisse (21 caractères)",
+      transitRule:"Saisir l’IBAN suisse complet fourni par UBS. Le clearing est intégré à l’IBAN et ne doit pas être ajouté séparément.",
+      source:"https://www.ubs.com/ch/en/help/payments/iban.html"
+    }},
+    {name:"Zürcher Kantonalbank (ZKB)", address:"Bahnhofstrasse 9, 8010 Zürich, Suisse", domain:"zkb.ch", accountFormat:{
+      localBic:"ZKBKCHZZ80A", ibanPattern:"^CH\\d{19}$",
+      ibanLabel:"IBAN suisse (21 caractères)",
+      transitRule:"Saisir l’IBAN suisse complet fourni par la ZKB. Le clearing 700 est intégré à l’IBAN et ne doit pas être ajouté séparément.",
+      source:"https://www.zkb.ch/en/legal/general-information.html"
+    }}
+  ]},
   {country:"Qatar", banks:[
     {name:"Qatar National Bank (QNB)", address:"QNB Tower, West Bay, Doha, Qatar", domain:"qnb.com"},
     {name:"Commercial Bank of Qatar", address:"Commercial Bank Plaza, Al Dafna, Doha, Qatar", domain:"cbq.qa"}
@@ -7062,6 +7088,7 @@ function initIssuerBankCatalog(){
         transit_number:source.bank_transit_number,
         institution_number:source.bank_institution_number,
         account_number:source.bank_account_number,
+        iban:source.bank_account_iban,
         local_bic:source.bank_account_bic
       }:{},'externalIssuer');
     }
