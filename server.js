@@ -529,6 +529,11 @@ const BankCountryCodes={
  'Canada':'CA','États-Unis':'US','Israël':'IL','Royaume-Uni':'GB',
  'Îles Caïmans':'KY','Arabie saoudite':'SA','Suisse':'CH','Qatar':'QA'
 };
+const BankCountryCurrencies={
+ 'Maroc':'MAD','Cameroun':'XAF','France':'EUR','Émirats arabes unis':'AED',
+ 'Canada':'CAD','États-Unis':'USD','Israël':'ILS','Royaume-Uni':'GBP',
+ 'Îles Caïmans':'KYD','Arabie saoudite':'SAR','Suisse':'CHF','Qatar':'QAR'
+};
 function independentCoordinates(country,bank,reference){
  const token=value=>String(value||'').normalize('NFD')
   .replace(/[\u0300-\u036f]/g,'').toUpperCase()
@@ -6454,6 +6459,28 @@ function independentBankSlug(country, bankName) {
     .replace(/^-|-$/g, '');
 }
 
+function independentBankNameToken(bankName) {
+  return String(bankName || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'BANQUE';
+}
+
+function independentAccountReference(country, bankName, id) {
+  const countryCode = BankCountryCodes[country] || 'XX';
+  const bankToken = independentBankNameToken(bankName);
+  return `${bankToken}-${countryCode}-${String(id).padStart(6, '0')}`;
+}
+
+function independentGeneratedUsername(country, bankName) {
+  const countryCode = (BankCountryCodes[country] || 'XX').toLowerCase();
+  const bankToken = independentBankNameToken(bankName)
+    .toLowerCase().slice(0, 18).replace(/-+$/g, '') || 'banque';
+  return `${countryCode}-${bankToken}-${crypto.randomBytes(5).toString('hex')}`;
+}
+
 function independentPasswordCredentials(password) {
   const salt = crypto.randomBytes(16);
   const derived = crypto.scryptSync(password, salt, 64);
@@ -6495,12 +6522,10 @@ app.post('/api/admin/independent-accounts', adminAuth, (req,res)=>{
     const holderEmail=String(req.body.holder_email||'').trim().slice(0,200);
     const holderPhone=String(req.body.holder_phone||'').trim().slice(0,40);
     const holderAddress=String(req.body.holder_address||'').trim().slice(0,240);
-    const loginUsername=String(req.body.login_username||'').trim().toLowerCase();
-    const loginPassword=String(req.body.login_password||'');
     const country=String(req.body.country||'').trim().slice(0,100);
     const bank=String(req.body.bank_name||'').trim().slice(0,160);
     const address=String(req.body.bank_address||'').trim().slice(0,240);
-    const currency=String(req.body.currency||'').trim().toUpperCase();
+    const currency=BankCountryCurrencies[country]||'';
     const opened=String(req.body.opened_at||now().slice(0,10)).slice(0,10);
     const opening=independentMoneyToCents(req.body.opening_balance||0);
     const submittedBankDetails=req.body.bank_details&&typeof req.body.bank_details==='object'
@@ -6520,11 +6545,18 @@ app.post('/api/admin/independent-accounts', adminAuth, (req,res)=>{
     const bankDetails=bankDetailsCheck.values;
     if(!holder||!country||!bank||!/^[A-Z]{3}$/.test(currency)||opening===null||!/^\d{4}-\d{2}-\d{2}$/.test(opened))
       return res.status(400).json({error:'INVALID_ACCOUNT_DATA'});
-    if(!/^[a-z0-9._-]{4,40}$/.test(loginUsername)||loginPassword.length<12||loginPassword.length>200)
-      return res.status(400).json({error:'INVALID_LOGIN_CREDENTIALS'});
-    if(db.prepare('SELECT id FROM independent_accounts WHERE lower(login_username)=lower(?) LIMIT 1').get(loginUsername))
-      return res.status(409).json({error:'LOGIN_USERNAME_ALREADY_EXISTS'});
-    const credentials=independentPasswordCredentials(loginPassword);
+    let loginUsername = '';
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const candidate = independentGeneratedUsername(country, bank);
+      if (!db.prepare('SELECT id FROM independent_accounts WHERE lower(login_username)=lower(?) LIMIT 1').get(candidate)) {
+        loginUsername = candidate;
+        break;
+      }
+    }
+    if (!loginUsername) throw new Error('LOGIN_USERNAME_GENERATION_FAILED');
+
+    const loginPassword = crypto.randomBytes(18).toString('base64url');
+    const credentials = independentPasswordCredentials(loginPassword);
     const create=db.transaction(()=>{
       const result=db.prepare(`INSERT INTO independent_accounts
        (holder,holder_email,holder_phone,holder_address,country,bank_name,bank_address,
@@ -6539,7 +6571,7 @@ app.post('/api/admin/independent-accounts', adminAuth, (req,res)=>{
          bankDetails.branch_code||'',bankDetails.rib_key||'',loginUsername,
          credentials.salt,credentials.hash,now(),now());
       const id=Number(result.lastInsertRowid);
-      const ref='INT-'+String(id).padStart(6,'0');
+      const ref = independentAccountReference(country, bank, id);
       db.prepare(`UPDATE independent_accounts
         SET reference=? WHERE id=?`)
         .run(ref,id);
@@ -6549,7 +6581,15 @@ app.post('/api/admin/independent-accounts', adminAuth, (req,res)=>{
        .run(id,opening,'Solde initial',opening,now(),req.session.admin?.id||null);
       return independentAccountWithCoordinates(db.prepare('SELECT * FROM independent_accounts WHERE id=?').get(id));
     });
-    res.status(201).json({ok:true,account:create()});
+    const account = create();
+    res.status(201).json({
+      ok: true,
+      account,
+      credentials: {
+        login_username: loginUsername,
+        initial_password: loginPassword
+      }
+    });
   } catch(e) {
     if(String(e.code||'').includes('SQLITE_CONSTRAINT_UNIQUE'))
       return res.status(409).json({error:'LOGIN_USERNAME_ALREADY_EXISTS'});
@@ -6726,8 +6766,8 @@ app.get('/api/admin/independent-accounts/:id/statement.pdf', adminAuth, (req,res
   res.setHeader('Content-Disposition',`attachment; filename="releve-interne-${account.reference}.pdf"`);
   const doc=new PDFDocument({margin:48,size:'A4'});
   doc.pipe(res);
-  doc.fillColor('#123b35').fontSize(18).text('RELEVÉ DE COMPTE', {align:'center'});
-  doc.moveDown(.3).fillColor('#a12626').fontSize(10).text('DOCUMENT — BANCAIRE — UTILISABLE POUR UN PAIEMENT', {align:'center'});
+  doc.fillColor('#123b35').fontSize(18).text('RELEVÉ INTERNE DE DÉMONSTRATION', {align:'center'});
+  doc.moveDown(.3).fillColor('#a12626').fontSize(10).text('DOCUMENT DE DÉMONSTRATION — NON ÉMIS NI VALIDÉ PAR LA BANQUE — NON UTILISABLE POUR UN PAIEMENT', {align:'center'});
   doc.moveDown().fillColor('#222').fontSize(10);
   doc.text('Établissement référencé : '+account.bank_name);
   doc.text('Adresse de référence : '+(account.bank_address||'Non renseignée'));
@@ -6736,9 +6776,9 @@ app.get('/api/admin/independent-accounts/:id/statement.pdf', adminAuth, (req,res
   doc.text('Adresse de contact : '+(account.holder_address||'Non renseignée'));
   doc.text('Pays : '+account.country);
   doc.text('Référence interne : '+account.reference);
-  doc.text('SWIFT paiement : '+account.swift);
-  doc.text('IBAN  paiement : '+account.iban);
-  doc.text('RIB   paiement : '+account.rib);
+  doc.text('BIC / SWIFT déclaré (non vérifié) : '+account.swift);
+  doc.text('IBAN déclaré (non vérifié) : '+account.iban);
+  doc.text('RIB déclaré (non vérifié) : '+account.rib);
   doc.text('Période : '+from+' au '+to);
   doc.moveDown().text('Solde d’ouverture : '+fmt(opening));
   doc.moveDown(.5);
@@ -6756,7 +6796,7 @@ app.get('/api/admin/independent-accounts/:id/statement.pdf', adminAuth, (req,res
   }
   doc.moveDown().fontSize(11).fillColor('#123b35').text('Solde de clôture : '+fmt(closing));
   doc.moveDown().fontSize(8).fillColor('#a12626')
-    .text('Ce relevé est un document interne. Il  constitue  un relevé bancaire, et prouve un dépôt et  permet une opération de paiement.');
+    .text('Ce document est un relevé interne de démonstration. Il ne constitue pas un relevé bancaire, ne prouve aucun dépôt auprès de la banque référencée et ne permet aucune opération de paiement.');
   doc.end();
 });
 
@@ -6801,7 +6841,7 @@ app.get('/api/independent-bank/:slug',(req,res)=>{
     ok:true,
     bank_name:bank.bank_name,
     country:bank.country,
-    notice:'Espace BID. Cette page est un portail officiel de la banque référencée.'
+    notice:'Portail indépendant de démonstration. Ce service n’est ni officiel, ni affilié à la banque référencée, et ne permet aucune opération bancaire réelle.'
   });
 });
 

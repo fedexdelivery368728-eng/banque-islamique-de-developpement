@@ -1202,20 +1202,19 @@ document.addEventListener('DOMContentLoaded', populateRecipientCountries);
 <section class="card" id="independentAccountsModule" style="margin:18px 0;padding:20px">
  <h2>Comptes internes indépendants</h2>
  <p style="padding:10px;background:#fff4e5;border:1px solid #e8c58c;border-radius:8px;color:#744b12">
-  Registre : ces comptes et relevés  sont  émis par les banques référencées et  sont valables pour paiement.
+  Démonstration indépendante : ces comptes et relevés sont des documents internes, non émis ni validés par les banques référencées et non utilisables pour un paiement.
  </p>
  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
   <label>Titulaire<input id="iaHolder" class="input" maxlength="160"></label>
   <label>Email de contact<input id="iaHolderEmail" class="input" type="email" maxlength="200"></label>
   <label>Téléphone de contact<input id="iaHolderPhone" class="input" type="tel" maxlength="40"></label>
   <label style="grid-column:1/-1">Adresse de contact<input id="iaHolderAddress" class="input" maxlength="240"></label>
-  <label>Identifiant de connexion<input id="iaLoginUsername" class="input" minlength="4" maxlength="40" autocomplete="off" required></label>
-  <label>Mot de passe initial (12 caractères minimum)<input id="iaLoginPassword" class="input" type="password" minlength="12" maxlength="200" autocomplete="new-password" required></label>
+  <p style="grid-column:1/-1" class="small muted">L’identifiant et le mot de passe initial seront générés automatiquement après la création du compte. Le mot de passe ne sera affiché qu’une seule fois.</p>
   <label>Pays<select id="iaCountry" class="input"></select></label>
   <label>Banque référencée<select id="iaBank" class="input"></select></label>
   <label style="grid-column:1/-1">Adresse bancaire référencée<input id="iaBankAddress" class="input" maxlength="240"></label>
   <div id="iaBankCoordinatesFields" style="grid-column:1/-1"></div>
-  <label>Devise (code ISO)<input id="iaCurrency" class="input" maxlength="3" placeholder="EUR"></label>
+  <label>Devise automatique (code ISO)<input id="iaCurrency" class="input" maxlength="3" readonly placeholder="Déterminée par le pays"></label>
   <label>Solde initial<input id="iaOpening" class="input" type="number" min="0" step="0.01" value="0"></label>
   <label>Date d’ouverture<input id="iaOpened" class="input" type="date"></label>
  </div>
@@ -4154,6 +4153,11 @@ const iaCountryCodes={
  'Canada':'CA','États-Unis':'US','Israël':'IL','Royaume-Uni':'GB',
  'Îles Caïmans':'KY','Arabie saoudite':'SA','Suisse':'CH','Qatar':'QA'
 };
+const iaCountryCurrencies={
+ 'Maroc':'MAD','Cameroun':'XAF','France':'EUR','Émirats arabes unis':'AED',
+ 'Canada':'CAD','États-Unis':'USD','Israël':'ILS','Royaume-Uni':'GBP',
+ 'Îles Caïmans':'KYD','Arabie saoudite':'SAR','Suisse':'CHF','Qatar':'QAR'
+};
 function iaBankCoordinates(country,bank,reference='APERÇU'){
  const token=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
   .toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,20)||'BANQUE';
@@ -4171,6 +4175,7 @@ function iaInitCatalog(){
  country.innerHTML=ISSUER_BANK_CATALOG_V1.map(x=>`<option>${esc(x.country)}</option>`).join('');
  const updatePreview=()=>{
   const item=ISSUER_BANK_CATALOG_V1.find(x=>x.country===country.value);
+  $('iaCurrency').value=iaCountryCurrencies[country.value]||'';
   const selected=item?.banks?.[Number(bank.value)];
   $('iaBankAddress').value=selected?.address||'';
   renderIndependentBankCoordinateFields(country.value,selected?.name,{});
@@ -4196,14 +4201,17 @@ async function iaCreate(){
    holder_phone:$('iaHolderPhone').value,holder_address:$('iaHolderAddress').value,
    country:item.country,bank_name:b.name,bank_address:$('iaBankAddress').value,
    bank_details:bankFields,
-   login_username:$('iaLoginUsername').value,
-   login_password:$('iaLoginPassword').value,
    currency:$('iaCurrency').value,opening_balance:$('iaOpening').value,opened_at:$('iaOpened').value
   })});
-  $('iaMessage').textContent='Compte créé : '+data.account.reference+' — Identifiant : '+data.account.login_username;
+  $('iaMessage').style.whiteSpace='pre-wrap';
+  $('iaMessage').textContent=
+   'Compte créé : '+data.account.reference+
+   '\nIdentifiant de connexion : '+data.credentials.login_username+
+   '\nMot de passe initial (à communiquer au titulaire) : '+data.credentials.initial_password+
+   '\nLien de connexion : '+data.account.bank_login_url+
+   '\n\nConservez ce mot de passe maintenant : il ne sera plus affiché.';
   $('iaHolder').value=''; $('iaHolderEmail').value=''; $('iaHolderPhone').value='';
   $('iaHolderAddress').value=''; $('iaOpening').value='0';
-  $('iaLoginUsername').value=''; $('iaLoginPassword').value='';
   renderIndependentBankCoordinateFields(item.country,b.name,{});
   await iaLoad();
  }catch(e){$('iaMessage').textContent='Erreur : '+e.message;}
@@ -4242,7 +4250,7 @@ async function iaDetails(id){
    ${a.bank_login_url?`<p><strong>Accès personnalisé du titulaire</strong><br>Identifiant : ${esc(a.login_username)}<br><a href="${esc(a.bank_login_url)}" target="_blank" rel="noopener">${esc(a.bank_login_url)}</a></p>`:''}
    <p><strong>Coordonnées du titulaire</strong><br>Email : ${esc(a.holder_email||'—')}<br>Téléphone : ${esc(a.holder_phone||'—')}<br>Adresse : ${esc(a.holder_address||'—')}</p>
    <p><strong>Coordonnées bancaires saisies manuellement</strong>${bankCoordinates}</p>
-   ${legacyInternalRefs.length?`<p><strong>Anciennes références internes BID — émises et validées par une banque</strong><br>${legacyInternalRefs.map(esc).join('<br>')}</p>`:''}
+   ${legacyInternalRefs.length?`<p><strong>Anciennes références internes — non vérifiées et non validées par la banque</strong><br>${legacyInternalRefs.map(esc).join('<br>')}</p>`:''}
    <p><button type="button" onclick="iaEdit(${a.id})">Modifier les informations</button>
    <button type="button" onclick="iaStatement(${a.id})">Relevé PDF</button></p>
    <div style="overflow-x:auto"><table style="width:100%"><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Montant</th><th>Solde après</th></tr></thead><tbody>${rows||'<tr><td colspan="5">Aucun mouvement</td></tr>'}</tbody></table></div>`;
