@@ -470,6 +470,13 @@ app.use(session({
 const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const now=()=>new Date().toISOString();
 
+function regenerateSession(req, callback) {
+  req.session.regenerate(err => {
+    if (err) return callback(err);
+    callback(null);
+  });
+}
+
 /* BID_INDEPENDENT_ACCOUNTS_V1 */
 db.exec(`
 CREATE TABLE IF NOT EXISTS independent_accounts (
@@ -502,6 +509,68 @@ CREATE TABLE IF NOT EXISTS independent_account_movements (
 CREATE INDEX IF NOT EXISTS idx_independent_movements_account_date
  ON independent_account_movements(account_id, created_at, id);
 `);
+
+/* BID_INDEPENDENT_INTERNAL_TRANSFERS_V1 */
+db.exec(`
+CREATE TABLE IF NOT EXISTS independent_internal_transfers (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ reference TEXT NOT NULL UNIQUE,
+ source_user_id INTEGER NOT NULL,
+ destination_independent_account_id INTEGER NOT NULL,
+ sender_snapshot_json TEXT NOT NULL,
+ beneficiary_snapshot_json TEXT NOT NULL,
+ amount_cents INTEGER NOT NULL CHECK(amount_cents > 0),
+ currency TEXT NOT NULL,
+ reason TEXT NOT NULL DEFAULT '',
+ condition_text TEXT NOT NULL DEFAULT '',
+ notification_method TEXT NOT NULL DEFAULT 'email',
+ notification_language TEXT NOT NULL DEFAULT 'fr',
+ status TEXT NOT NULL DEFAULT 'preparation'
+  CHECK(status IN ('preparation','awaiting_conditions','conditions_satisfied','executed','refused')),
+ created_at TEXT NOT NULL,
+ updated_at TEXT NOT NULL,
+ executed_at TEXT,
+ created_by INTEGER,
+ executed_by INTEGER
+);
+
+CREATE INDEX IF NOT EXISTS idx_independent_internal_transfers_source
+ ON independent_internal_transfers(source_user_id, created_at);
+
+CREATE INDEX IF NOT EXISTS idx_independent_internal_transfers_destination
+ ON independent_internal_transfers(destination_independent_account_id, created_at);
+
+CREATE INDEX IF NOT EXISTS idx_independent_internal_transfers_status
+ ON independent_internal_transfers(status, created_at);
+
+CREATE TABLE IF NOT EXISTS independent_internal_transfer_history (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ transfer_id INTEGER NOT NULL,
+ old_status TEXT NOT NULL DEFAULT '',
+ new_status TEXT NOT NULL,
+ note TEXT NOT NULL DEFAULT '',
+ changed_by INTEGER,
+ created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_independent_internal_transfer_history
+ ON independent_internal_transfer_history(transfer_id, created_at, id);
+
+CREATE TABLE IF NOT EXISTS independent_account_messages (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ account_id INTEGER NOT NULL,
+ related_transfer_id INTEGER,
+ title TEXT NOT NULL,
+ body TEXT NOT NULL,
+ language TEXT NOT NULL DEFAULT 'fr',
+ created_at TEXT NOT NULL,
+ read_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_independent_account_messages
+ ON independent_account_messages(account_id, created_at, id);
+`);
+
 function ensureIndependentAccountColumn(name,definition){
  const columns=db.prepare('PRAGMA table_info(independent_accounts)').all();
  if(!columns.some(column=>column.name===name)){
@@ -2025,8 +2094,6 @@ String(req.body.notificationMethod || ''),
 String(req.body.notificationLanguage || 'fr')
     );
 
-    req.session.uid = r.lastInsertRowid;
-
     const userId = Number(r.lastInsertRowid);
 
 db.prepare(`
@@ -2042,20 +2109,33 @@ const rib =
     bankCountry
   );
 
-req.session.uid = userId;
-
-res.json({
-  ok:true,
-  id:userId,
-  account_no:accountNumber(userId),
-  rib:{
-    bank_code:rib.bank_code,
-    branch_code:rib.branch_code,
-    account_number:rib.rib_account_number,
-    rib_key:rib.rib_key,
-    iban:rib.iban,
-    bic:rib.bic
+regenerateSession(req, sessionError => {
+  if (sessionError) {
+    console.error('REGISTER_SESSION_FAILED', sessionError);
+    return res.status(500).json({error:'SESSION_CREATE_FAILED'});
   }
+
+  req.session.uid = userId;
+  req.session.save(saveError => {
+    if (saveError) {
+      console.error('REGISTER_SESSION_SAVE_FAILED', saveError);
+      return res.status(500).json({error:'SESSION_SAVE_FAILED'});
+    }
+
+    res.json({
+      ok:true,
+      id:userId,
+      account_no:accountNumber(userId),
+      rib:{
+        bank_code:rib.bank_code,
+        branch_code:rib.branch_code,
+        account_number:rib.rib_account_number,
+        rib_key:rib.rib_key,
+        iban:rib.iban,
+        bic:rib.bic
+      }
+    });
+  });
 });
 
   }catch(e){
@@ -2082,17 +2162,33 @@ res.json({
 app.post('/api/login',(req,res)=>{
  const email=String(req.body.email||'').trim().toLowerCase();
  const u=db.prepare('SELECT * FROM users WHERE email=?').get(email);
-console.log('[LOGIN DIAGNOSTIC]', {
-  userFound: !!u,
-  passwordMatches: !!u && u.password_hash === hash(String(req.body.password || ''))
-}); if(!u||u.password_hash!==hash(String(req.body.password||'')))
+if(!u||u.password_hash!==hash(String(req.body.password||'')))
   return res.status(401).json({error:'INVALID_LOGIN'});
 
 if(u.active===0)
   return res.status(403).json({error:'ACCOUNT_DISABLED'});
- req.session.uid=u.id;res.json({ok:true});
+ regenerateSession(req, err => {
+  if (err) {
+    console.error('CLIENT_SESSION_REGENERATE_FAILED', err);
+    return res.status(500).json({error:'SESSION_CREATE_FAILED'});
+  }
+  req.session.uid=u.id;
+  req.session.save(saveError => {
+    if (saveError) {
+      console.error('CLIENT_SESSION_SAVE_FAILED', saveError);
+      return res.status(500).json({error:'SESSION_SAVE_FAILED'});
+    }
+    res.json({ok:true});
+  });
+ });
 });
-app.post('/api/logout',(req,res)=>req.session.destroy(()=>res.json({ok:true})));
+app.post('/api/logout',(req,res)=>{
+ delete req.session.uid;
+ req.session.save(err=>{
+  if(err)return res.status(500).json({error:'LOGOUT_FAILED'});
+  res.json({ok:true});
+ });
+});
 
 app.post('/api/client/change-password',auth,(req,res)=>{
   const currentPassword=String(req.body.currentPassword||'');
@@ -3079,19 +3175,37 @@ app.post('/api/admin/login',(req,res)=>{
     });
   }
 
-  req.session.admin=true;
-  req.session.adminId=admin.id;
-  req.session.adminEmail=admin.email;
+  regenerateSession(req, err => {
+    if (err) {
+      console.error('ADMIN_SESSION_REGENERATE_FAILED', err);
+      return res.status(500).json({error:'SESSION_CREATE_FAILED'});
+    }
 
-  res.json({
-    ok:true,
-    name:admin.name,
-    email:admin.email
+    req.session.admin=true;
+    req.session.adminId=admin.id;
+    req.session.adminEmail=admin.email;
+
+    req.session.save(saveError => {
+      if (saveError) {
+        console.error('ADMIN_SESSION_SAVE_FAILED', saveError);
+        return res.status(500).json({error:'SESSION_SAVE_FAILED'});
+      }
+
+      res.json({
+        ok:true,
+        name:admin.name,
+        email:admin.email
+      });
+    });
   });
 });
 
 app.post('/api/admin/logout',(req,res)=>{
-  req.session.destroy(()=>{
+  delete req.session.admin;
+  delete req.session.adminId;
+  delete req.session.adminEmail;
+  req.session.save(err=>{
+    if(err)return res.status(500).json({error:'LOGOUT_FAILED'});
     res.json({ok:true});
   });
 });
@@ -3176,6 +3290,12 @@ app.get('/api/admin/users',adminAuth,(req,res)=>{
       created_at,
       active,
       bank_country,
+      account_currency,
+      phone,
+      address,
+      country,
+      notification_method,
+      notification_language,
       iban,
       bic,
       bank_code,
@@ -4664,7 +4784,7 @@ app.patch('/api/admin/external-transfers/:id/status',adminAuth,(req,res)=>{
             INSERT INTO independent_account_movements(
               account_id,kind,amount_cents,description,balance_after_cents,created_at,created_by
             ) VALUES(?,'debit',?,?,?,?,?)
-          `).run(account.id,transfer.amount_cents,'Virement externe #'+transfer.id,newBalance,nowValue,req.session.admin?.id||null);
+          `).run(account.id,transfer.amount_cents,'Virement externe #'+transfer.id,newBalance,nowValue,req.session.adminId||null);
         }else{
           const sourceUser=db.prepare(`
             SELECT id,name,balance_cents
@@ -4795,7 +4915,7 @@ if(completedUpdate.changes!==1){
               INSERT INTO independent_account_movements(
                 account_id,kind,amount_cents,description,balance_after_cents,created_at,created_by
               ) VALUES(?,'credit',?,?,?,?,?)
-            `).run(account.id,transfer.amount_cents,'Remboursement virement externe #'+transfer.id,newBalance,nowValue,req.session.admin?.id||null);
+            `).run(account.id,transfer.amount_cents,'Remboursement virement externe #'+transfer.id,newBalance,nowValue,req.session.adminId||null);
           }else{
             const sourceUser=db.prepare(`
               SELECT id,name,balance_cents
@@ -6578,7 +6698,7 @@ app.post('/api/admin/independent-accounts', adminAuth, (req,res)=>{
       db.prepare(`INSERT INTO independent_account_movements
        (account_id,kind,amount_cents,description,balance_after_cents,created_at,created_by)
        VALUES (?,'opening',?,?,?,?,?)`)
-       .run(id,opening,'Solde initial',opening,now(),req.session.admin?.id||null);
+       .run(id,opening,'Solde initial',opening,now(),req.session.adminId||null);
       return independentAccountWithCoordinates(db.prepare('SELECT * FROM independent_accounts WHERE id=?').get(id));
     });
     const account = create();
@@ -6703,7 +6823,7 @@ app.post('/api/admin/independent-accounts/:id/movements', adminAuth, (req,res)=>
       const result=db.prepare(`INSERT INTO independent_account_movements
        (account_id,kind,amount_cents,description,balance_after_cents,created_at,created_by)
        VALUES (?,?,?,?,?,?,?)`)
-       .run(id,kind,cents,description,next,now(),req.session.admin?.id||null);
+       .run(id,kind,cents,description,next,now(),req.session.adminId||null);
       return {movement:db.prepare('SELECT * FROM independent_account_movements WHERE id=?').get(result.lastInsertRowid),
         account:db.prepare('SELECT * FROM independent_accounts WHERE id=?').get(id)};
     });
@@ -6865,14 +6985,21 @@ app.post('/api/independent-bank/:slug/login',(req,res)=>{
     if(!account||!independentPasswordMatches(
       password,account.login_password_salt,account.login_password_hash
     ))return res.status(401).json({error:'INVALID_LOGIN'});
-    req.session.independentAccountId=account.id;
-    req.session.independentBankSlug=req.params.slug;
-    req.session.save(err=>{
+    regenerateSession(req, err => {
       if(err){
-        console.error(err);
-        return res.status(500).json({error:'SESSION_SAVE_FAILED'});
+        console.error('HOLDER_SESSION_REGENERATE_FAILED', err);
+        return res.status(500).json({error:'SESSION_CREATE_FAILED'});
       }
-      res.json({ok:true});
+
+      req.session.independentAccountId=account.id;
+      req.session.independentBankSlug=req.params.slug;
+      req.session.save(saveError=>{
+        if(saveError){
+          console.error('HOLDER_SESSION_SAVE_FAILED', saveError);
+          return res.status(500).json({error:'SESSION_SAVE_FAILED'});
+        }
+        res.json({ok:true});
+      });
     });
   } catch(error) {
     console.error(error);
@@ -6885,27 +7012,49 @@ app.get('/api/independent-account/me',independentAccountAuth,(req,res)=>{
     if(req.session.independentBankSlug !==
        independentBankSlug(req.independentAccount.country,req.independentAccount.bank_name))
       return res.status(403).json({error:'BANK_PAGE_MISMATCH'});
+
     const account=db.prepare(`
       SELECT * FROM independent_accounts
       WHERE id=? AND status='active' AND archived_at IS NULL
     `).get(req.independentAccountId);
+
     if(!account)return res.status(403).json({error:'ACCOUNT_UNAVAILABLE'});
+
+    const safeAccount=independentAccountWithCoordinates(account);
+
     const movements=db.prepare(`
       SELECT kind,amount_cents,description,balance_after_cents,created_at
       FROM independent_account_movements
       WHERE account_id=? ORDER BY created_at DESC,id DESC LIMIT 200
     `).all(account.id);
+
     res.json({
       ok:true,
       account:{
-        reference:account.reference,
-        holder:account.holder,
-        bank_name:account.bank_name,
-        country:account.country,
-        currency:account.currency,
-        balance_cents:account.balance_cents,
-        status:account.status,
-        opened_at:account.opened_at
+        reference:safeAccount.reference,
+        holder:safeAccount.holder,
+        holder_email:safeAccount.holder_email,
+        holder_phone:safeAccount.holder_phone,
+        holder_address:safeAccount.holder_address,
+        bank_name:safeAccount.bank_name,
+        bank_address:safeAccount.bank_address,
+        country:safeAccount.country,
+        currency:safeAccount.currency,
+        balance_cents:safeAccount.balance_cents,
+        status:safeAccount.status,
+        opened_at:safeAccount.opened_at,
+        swift:safeAccount.swift,
+        iban:safeAccount.iban,
+        rib:safeAccount.rib,
+        bank_transit_number:safeAccount.bank_transit_number,
+        bank_institution_number:safeAccount.bank_institution_number,
+        bank_account_number:safeAccount.bank_account_number,
+        bank_account_bic:safeAccount.bank_account_bic,
+        bank_account_iban:safeAccount.bank_account_iban,
+        bank_account_rib:safeAccount.bank_account_rib,
+        bank_bank_code:safeAccount.bank_bank_code,
+        bank_branch_code:safeAccount.bank_branch_code,
+        bank_rib_key:safeAccount.bank_rib_key
       },
       movements
     });
@@ -6924,6 +7073,567 @@ app.post('/api/independent-account/logout',(req,res)=>{
   });
 });
 
+
+
+
+/* BID_INDEPENDENT_INTERNAL_TRANSFER_ROUTES_V1 */
+
+const independentInternalTransferStatuses = [
+  'preparation',
+  'awaiting_conditions',
+  'conditions_satisfied',
+  'executed',
+  'refused'
+];
+
+const independentInternalTransferTransitions = {
+  preparation: ['awaiting_conditions', 'refused'],
+  awaiting_conditions: ['conditions_satisfied', 'refused'],
+  conditions_satisfied: ['awaiting_conditions', 'refused'],
+  executed: [],
+  refused: []
+};
+
+function independentTransferSnapshot(row) {
+  try { return JSON.parse(row || '{}'); }
+  catch (_) { return {}; }
+}
+
+app.get('/api/admin/independent-internal-transfers', adminAuth, (req,res)=>{
+  try {
+    const transfers = db.prepare(`
+      SELECT * FROM independent_internal_transfers
+      ORDER BY created_at DESC, id DESC
+      LIMIT 300
+    `).all();
+
+    const history = db.prepare(`
+      SELECT * FROM independent_internal_transfer_history
+      WHERE transfer_id=?
+      ORDER BY created_at ASC, id ASC
+    `);
+
+    res.json({
+      ok:true,
+      transfers:transfers.map(row=>({
+        ...row,
+        sender:independentTransferSnapshot(row.sender_snapshot_json),
+        beneficiary:independentTransferSnapshot(row.beneficiary_snapshot_json),
+        history:history.all(row.id)
+      }))
+    });
+  } catch(error) {
+    console.error('INDEPENDENT_INTERNAL_TRANSFER_LIST_FAILED',error);
+    res.status(500).json({error:'TRANSFER_LIST_FAILED'});
+  }
+});
+
+app.post('/api/admin/independent-internal-transfers', adminAuth, (req,res)=>{
+  const sourceId=Number(req.body.source_user_id);
+  const destinationId=Number(req.body.destination_independent_account_id);
+  const amountCents=independentMoneyToCents(req.body.amount);
+  const reason=String(req.body.reason||'').trim().slice(0,500);
+  const conditionText=String(req.body.condition_text||'').trim().slice(0,4000);
+  const method=String(req.body.notification_method||'');
+  const language=String(req.body.notification_language||'').toLowerCase();
+
+  if(!Number.isInteger(sourceId)||sourceId<1||
+     !Number.isInteger(destinationId)||destinationId<1||
+     amountCents===null||amountCents<=0||
+     !reason||!conditionText||
+     !['email','sms'].includes(method)||
+     !['fr','en','ar'].includes(language)) {
+    return res.status(400).json({error:'INVALID_TRANSFER_DATA'});
+  }
+
+  try {
+    const source=db.prepare(`
+      SELECT id,name,email,phone,address,country,account_currency,
+             balance_cents,active,notification_method,notification_language
+      FROM users WHERE id=?
+    `).get(sourceId);
+
+    const destination=db.prepare(`
+      SELECT id,reference,holder,holder_email,holder_phone,holder_address,
+             country,bank_name,bank_address,currency,balance_cents,status,archived_at
+      FROM independent_accounts
+      WHERE id=? AND archived_at IS NULL
+    `).get(destinationId);
+
+    if(!source) return res.status(404).json({error:'SOURCE_ACCOUNT_NOT_FOUND'});
+    if(Number(source.active)!==1) return res.status(409).json({error:'SOURCE_ACCOUNT_INACTIVE'});
+    if(!destination) return res.status(404).json({error:'DESTINATION_ACCOUNT_NOT_FOUND'});
+    if(destination.status!=='active') return res.status(409).json({error:'DESTINATION_ACCOUNT_INACTIVE'});
+
+    const sourceCurrency=String(source.account_currency||'').trim().toUpperCase();
+    const destinationCurrency=String(destination.currency||'').trim().toUpperCase();
+
+    if(!/^[A-Z]{3}$/.test(sourceCurrency)||!/^[A-Z]{3}$/.test(destinationCurrency))
+      return res.status(409).json({error:'ACCOUNT_CURRENCY_MISSING'});
+    if(sourceCurrency!==destinationCurrency)
+      return res.status(409).json({error:'CURRENCY_MISMATCH'});
+    if(Number(source.balance_cents)<amountCents)
+      return res.status(409).json({error:'INSUFFICIENT_BALANCE'});
+
+    const senderSnapshot={
+      user_id:source.id,
+      name:source.name,
+      email:source.email,
+      phone:source.phone||'',
+      address:source.address||'',
+      country:source.country||'',
+      currency:sourceCurrency
+    };
+
+    const beneficiarySnapshot={
+      account_id:destination.id,
+      reference:destination.reference,
+      holder:destination.holder,
+      email:destination.holder_email||'',
+      phone:destination.holder_phone||'',
+      address:destination.holder_address||'',
+      country:destination.country||'',
+      bank_name:destination.bank_name||'',
+      bank_address:destination.bank_address||'',
+      currency:destinationCurrency
+    };
+
+    const timestamp=now();
+    const reference='BID-INT-'+timestamp.slice(0,4)+'-'+crypto.randomBytes(5).toString('hex').toUpperCase();
+
+    const create=db.transaction(()=>{
+      const currentSource=db.prepare(`
+        SELECT balance_cents,active,account_currency FROM users WHERE id=?
+      `).get(sourceId);
+      const currentDestination=db.prepare(`
+        SELECT status,currency,archived_at FROM independent_accounts WHERE id=?
+      `).get(destinationId);
+
+      if(!currentSource||Number(currentSource.active)!==1)
+        throw new Error('SOURCE_ACCOUNT_INACTIVE');
+      if(!currentDestination||currentDestination.status!=='active'||currentDestination.archived_at)
+        throw new Error('DESTINATION_ACCOUNT_INACTIVE');
+      if(String(currentSource.account_currency||'').toUpperCase()!==sourceCurrency||
+         String(currentDestination.currency||'').toUpperCase()!==destinationCurrency)
+        throw new Error('CURRENCY_CHANGED');
+      if(Number(currentSource.balance_cents)<amountCents)
+        throw new Error('INSUFFICIENT_BALANCE');
+
+      const result=db.prepare(`
+        INSERT INTO independent_internal_transfers(
+          reference,source_user_id,destination_independent_account_id,
+          sender_snapshot_json,beneficiary_snapshot_json,amount_cents,currency,
+          reason,condition_text,notification_method,notification_language,
+          status,created_at,updated_at,created_by
+        ) VALUES(?,?,?,?,?,?,?,?,?,?,?,'preparation',?,?,?)
+      `).run(
+        reference,sourceId,destinationId,
+        JSON.stringify(senderSnapshot),JSON.stringify(beneficiarySnapshot),
+        amountCents,sourceCurrency,reason,conditionText,method,language,
+        timestamp,timestamp,req.session.adminId||null
+      );
+
+      db.prepare(`
+        INSERT INTO independent_internal_transfer_history(
+          transfer_id,old_status,new_status,note,changed_by,created_at
+        ) VALUES(?,'','preparation','Dossier créé par administration',?,?)
+      `).run(Number(result.lastInsertRowid),req.session.adminId||null,timestamp);
+
+      return Number(result.lastInsertRowid);
+    });
+
+    const id=create.immediate();
+    res.status(201).json({ok:true,id,reference,status:'preparation'});
+  } catch(error) {
+    const known=['SOURCE_ACCOUNT_INACTIVE','DESTINATION_ACCOUNT_INACTIVE',
+      'CURRENCY_CHANGED','INSUFFICIENT_BALANCE'];
+    if(known.includes(error.message))
+      return res.status(409).json({error:error.message});
+    console.error('INDEPENDENT_INTERNAL_TRANSFER_CREATE_FAILED',error);
+    res.status(500).json({error:'TRANSFER_CREATE_FAILED'});
+  }
+});
+
+app.patch('/api/admin/independent-internal-transfers/:id/status', adminAuth, (req,res)=>{
+  const id=Number(req.params.id);
+  const nextStatus=String(req.body.status||'');
+  const note=String(req.body.note||'').trim().slice(0,1000);
+
+  if(!Number.isInteger(id)||id<1||
+     !independentInternalTransferStatuses.includes(nextStatus)||
+     nextStatus==='executed')
+    return res.status(400).json({error:'INVALID_STATUS'});
+
+  try {
+    const change=db.transaction(()=>{
+      const transfer=db.prepare(`
+        SELECT id,status FROM independent_internal_transfers WHERE id=?
+      `).get(id);
+      if(!transfer) throw new Error('TRANSFER_NOT_FOUND');
+
+      const allowed=independentInternalTransferTransitions[transfer.status]||[];
+      if(!allowed.includes(nextStatus)) throw new Error('INVALID_STATUS_TRANSITION');
+
+      const timestamp=now();
+      const updated=db.prepare(`
+        UPDATE independent_internal_transfers
+        SET status=?,updated_at=?
+        WHERE id=? AND status=?
+      `).run(nextStatus,timestamp,id,transfer.status);
+
+      if(updated.changes!==1) throw new Error('TRANSFER_STATUS_CHANGED');
+
+      db.prepare(`
+        INSERT INTO independent_internal_transfer_history(
+          transfer_id,old_status,new_status,note,changed_by,created_at
+        ) VALUES(?,?,?,?,?,?)
+      `).run(id,transfer.status,nextStatus,note,req.session.adminId||null,timestamp);
+
+      return {old_status:transfer.status,status:nextStatus};
+    });
+
+    res.json({ok:true,...change.immediate()});
+  } catch(error) {
+    if(error.message==='TRANSFER_NOT_FOUND') return res.status(404).json({error:error.message});
+    if(['INVALID_STATUS_TRANSITION','TRANSFER_STATUS_CHANGED'].includes(error.message))
+      return res.status(409).json({error:error.message});
+    console.error('INDEPENDENT_INTERNAL_TRANSFER_STATUS_FAILED',error);
+    res.status(500).json({error:'TRANSFER_STATUS_FAILED'});
+  }
+});
+
+app.post('/api/admin/independent-internal-transfers/:id/execute', adminAuth, async (req,res)=>{
+  const id=Number(req.params.id);
+  if(!Number.isInteger(id)||id<1) return res.status(400).json({error:'INVALID_TRANSFER_ID'});
+
+  try {
+    const execute=db.transaction(()=>{
+      const transfer=db.prepare(`
+        SELECT * FROM independent_internal_transfers WHERE id=?
+      `).get(id);
+
+      if(!transfer) throw new Error('TRANSFER_NOT_FOUND');
+      if(transfer.status!=='conditions_satisfied')
+        throw new Error('CONDITIONS_NOT_SATISFIED');
+
+      const source=db.prepare(`
+        SELECT id,name,email,phone,balance_cents,account_currency,active
+        FROM users WHERE id=?
+      `).get(transfer.source_user_id);
+
+      const destination=db.prepare(`
+        SELECT * FROM independent_accounts
+        WHERE id=? AND archived_at IS NULL
+      `).get(transfer.destination_independent_account_id);
+
+      if(!source||Number(source.active)!==1) throw new Error('SOURCE_ACCOUNT_INACTIVE');
+      if(!destination||destination.status!=='active') throw new Error('DESTINATION_ACCOUNT_INACTIVE');
+
+      const currency=String(transfer.currency||'').toUpperCase();
+      if(!/^[A-Z]{3}$/.test(currency)||
+         String(source.account_currency||'').toUpperCase()!==currency||
+         String(destination.currency||'').toUpperCase()!==currency)
+        throw new Error('CURRENCY_MISMATCH');
+
+      const amount=Number(transfer.amount_cents);
+      if(!Number.isSafeInteger(amount)||amount<=0) throw new Error('INVALID_AMOUNT');
+
+      const timestamp=now();
+      const debit=db.prepare(`
+        UPDATE users SET balance_cents=balance_cents-?
+        WHERE id=? AND active=1 AND account_currency=? AND balance_cents>=?
+      `).run(amount,source.id,currency,amount);
+
+      if(debit.changes!==1) throw new Error('INSUFFICIENT_BALANCE');
+
+      const newSourceBalance=Number(source.balance_cents)-amount;
+      const credit=db.prepare(`
+        UPDATE independent_accounts
+        SET balance_cents=balance_cents+?,updated_at=?
+        WHERE id=? AND status='active' AND archived_at IS NULL AND currency=?
+      `).run(amount,timestamp,destination.id,currency);
+
+      if(credit.changes!==1) throw new Error('DESTINATION_ACCOUNT_INACTIVE');
+
+      const updatedDestination=db.prepare(`
+        SELECT balance_cents FROM independent_accounts WHERE id=?
+      `).get(destination.id);
+
+      db.prepare(`
+        INSERT INTO transactions(user_id,kind,label,amount_cents,balance_after_cents,created_at)
+        VALUES(?,'debit',?,?,?,?)
+      `).run(source.id,'Virement vers compte indépendant #'+transfer.reference,
+        -amount,newSourceBalance,timestamp);
+
+      db.prepare(`
+        INSERT INTO independent_account_movements(
+          account_id,kind,amount_cents,description,balance_after_cents,created_at,created_by
+        ) VALUES(?,'credit',?,?,?,?,?)
+      `).run(destination.id,amount,
+        'Crédit reçu — virement BID #'+transfer.reference,
+        Number(updatedDestination.balance_cents),timestamp,req.session.adminId||null);
+
+      const language=transfer.notification_language;
+      const messageBody=language==='en'
+        ? `A transfer dossier ${transfer.reference} has been executed. Amount: ${(amount/100).toFixed(2)} ${currency}. Reason: ${transfer.reason}. Demonstration record only; not a bank-issued payment confirmation.`
+        : language==='ar'
+        ? `تم تنفيذ ملف التحويل ${transfer.reference}. المبلغ: ${(amount/100).toFixed(2)} ${currency}. السبب: ${transfer.reason}. سجل تجريبي فقط وليس تأكيد دفع مصرفي.`
+        : `Le dossier de virement ${transfer.reference} a été exécuté. Montant : ${(amount/100).toFixed(2)} ${currency}. Motif : ${transfer.reason}. Enregistrement de démonstration uniquement, sans confirmation de paiement bancaire.`;
+
+      const messageTitle=language==='en'?'Transfer dossier executed':
+        language==='ar'?'تم تنفيذ ملف التحويل':'Dossier de virement exécuté';
+
+      db.prepare(`
+        INSERT INTO independent_account_messages(
+          account_id,related_transfer_id,title,body,language,created_at
+        ) VALUES(?,?,?,?,?,?)
+      `).run(destination.id,id,messageTitle,messageBody,language,timestamp);
+
+      const statusUpdate=db.prepare(`
+        UPDATE independent_internal_transfers
+        SET status='executed',updated_at=?,executed_at=?,executed_by=?
+        WHERE id=? AND status='conditions_satisfied'
+      `).run(timestamp,timestamp,req.session.adminId||null,id);
+
+      if(statusUpdate.changes!==1) throw new Error('TRANSFER_ALREADY_PROCESSED');
+
+      db.prepare(`
+        INSERT INTO independent_internal_transfer_history(
+          transfer_id,old_status,new_status,note,changed_by,created_at
+        ) VALUES(?,'conditions_satisfied','executed','Exécution confirmée par administration',?,?)
+      `).run(id,req.session.adminId||null,timestamp);
+
+      return {
+        reference:transfer.reference,
+        amount_cents:amount,
+        currency,
+        email:destination.holder_email||'',
+        phone:destination.holder_phone||'',
+        method:transfer.notification_method,
+        language,
+        messageBody,
+        messageTitle
+      };
+    });
+
+    const result=execute.immediate();
+    let notification={status:'not_configured'};
+
+    try {
+      if(result.method==='email'&&result.email) {
+        await sendApplicationEmail({
+          to:result.email,
+          subject:result.messageTitle+' — '+result.reference,
+          text:result.messageBody
+        });
+        notification={status:'sent',method:'email'};
+      } else if(result.method==='sms'&&result.phone) {
+        await sendInfobipSms({to:result.phone,text:result.messageBody});
+        notification={status:'sent',method:'sms'};
+      } else {
+        notification={status:'unavailable',method:result.method};
+      }
+    } catch(notificationError) {
+      console.error('INDEPENDENT_INTERNAL_TRANSFER_NOTIFICATION_FAILED',notificationError);
+      notification={
+        status:'failed',
+        method:result.method,
+        reason:String(notificationError.code||notificationError.message||'NOTIFICATION_FAILED')
+      };
+    }
+
+    res.json({
+      ok:true,
+      reference:result.reference,
+      status:'executed',
+      amount_cents:result.amount_cents,
+      currency:result.currency,
+      notification
+    });
+  } catch(error) {
+    if(error.message==='TRANSFER_NOT_FOUND') return res.status(404).json({error:error.message});
+    if(['CONDITIONS_NOT_SATISFIED','SOURCE_ACCOUNT_INACTIVE',
+        'DESTINATION_ACCOUNT_INACTIVE','CURRENCY_MISMATCH',
+        'INSUFFICIENT_BALANCE','TRANSFER_ALREADY_PROCESSED',
+        'INVALID_AMOUNT'].includes(error.message))
+      return res.status(409).json({error:error.message});
+    console.error('INDEPENDENT_INTERNAL_TRANSFER_EXECUTION_FAILED',error);
+    res.status(500).json({error:'TRANSFER_EXECUTION_FAILED'});
+  }
+});
+
+
+/* BID_INDEPENDENT_HOLDER_PORTAL_V1 — données du titulaire */
+
+function independentHolderAccount(req) {
+  if(req.session.independentBankSlug !==
+     independentBankSlug(req.independentAccount.country,req.independentAccount.bank_name))
+    return null;
+
+  return db.prepare(`
+    SELECT * FROM independent_accounts
+    WHERE id=? AND status='active' AND archived_at IS NULL
+  `).get(req.independentAccountId) || null;
+}
+
+app.get('/api/independent-account/portal',independentAccountAuth,(req,res)=>{
+  try {
+    const account=independentHolderAccount(req);
+    if(!account)return res.status(403).json({error:'ACCOUNT_UNAVAILABLE'});
+
+    const transfers=db.prepare(`
+      SELECT id,beneficiary_name,beneficiary_country,bank_name,
+             amount_cents,currency,reason,status,created_at,updated_at,completed_at
+      FROM external_transfers
+      WHERE source_independent_account_id=?
+      ORDER BY created_at DESC,id DESC
+      LIMIT 200
+    `).all(account.id);
+
+    const movements=db.prepare(`
+      SELECT kind,amount_cents,description,created_at
+      FROM independent_account_movements
+      WHERE account_id=?
+      ORDER BY created_at DESC,id DESC
+      LIMIT 100
+    `).all(account.id);
+
+    const statusLabels={
+      pending_verification:'En attente de vérification',
+      verified:'Vérifié',
+      processing:'En cours de traitement',
+      completed:'Terminé',
+      failed:'Échoué',
+      cancelled:'Annulé'
+    };
+
+    const notifications=[
+      ...transfers.map(t=>({
+        type:'transfer',
+        title:'Virement externe #'+t.id,
+        message:(statusLabels[t.status]||t.status)+' — '+t.beneficiary_name,
+        date:t.updated_at||t.created_at,
+        status:t.status
+      })),
+      ...movements.map(m=>({
+        type:'movement',
+        title:m.kind==='credit'?'Crédit enregistré':m.kind==='debit'?'Débit enregistré':'Ouverture du compte',
+        message:m.description,
+        date:m.created_at,
+        status:'recorded'
+      }))
+    ].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,100);
+
+    res.json({
+      ok:true,
+      transfers:transfers.map(t=>({
+        ...t,
+        status_label:statusLabels[t.status]||t.status
+      })),
+      notifications
+    });
+  } catch(error) {
+    console.error('INDEPENDENT_HOLDER_PORTAL_FAILED',error);
+    res.status(500).json({error:'PORTAL_LOAD_FAILED'});
+  }
+});
+
+app.get('/api/independent-account/statement.pdf',independentAccountAuth,(req,res)=>{
+  try {
+    const row=independentHolderAccount(req);
+    if(!row)return res.status(403).json({error:'ACCOUNT_UNAVAILABLE'});
+
+    const account=independentAccountWithCoordinates(row);
+    const from=String(req.query.from||'0001-01-01').slice(0,10);
+    const to=String(req.query.to||now().slice(0,10)).slice(0,10);
+
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(from)||
+       !/^\d{4}-\d{2}-\d{2}$/.test(to)||from>to)
+      return res.status(400).json({error:'INVALID_PERIOD'});
+
+    const before=db.prepare(`
+      SELECT balance_after_cents
+      FROM independent_account_movements
+      WHERE account_id=? AND substr(created_at,1,10)<?
+      ORDER BY created_at DESC,id DESC LIMIT 1
+    `).get(account.id,from);
+
+    const movements=db.prepare(`
+      SELECT * FROM independent_account_movements
+      WHERE account_id=? AND substr(created_at,1,10)>=?
+        AND substr(created_at,1,10)<=?
+      ORDER BY created_at,id
+    `).all(account.id,from,to);
+
+    const opening=before?before.balance_after_cents:0;
+    const closing=movements.length
+      ?movements[movements.length-1].balance_after_cents
+      :opening;
+
+    const fmt=n=>new Intl.NumberFormat('fr-FR',{
+      minimumFractionDigits:2,
+      maximumFractionDigits:2
+    }).format(n/100)+' '+account.currency;
+
+    res.setHeader('Content-Type','application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="releve-interne-${account.reference}.pdf"`
+    );
+
+    const doc=new PDFDocument({margin:48,size:'A4'});
+    doc.pipe(res);
+
+    doc.fillColor('#123b35').fontSize(18)
+      .text('RELEVÉ INTERNE DE DÉMONSTRATION',{align:'center'});
+    doc.moveDown(.3).fillColor('#a12626').fontSize(10)
+      .text('DOCUMENT NON OFFICIEL — NON ÉMIS NI VALIDÉ PAR LA BANQUE — NON UTILISABLE POUR UN PAIEMENT',{align:'center'});
+    doc.moveDown().fillColor('#222').fontSize(10);
+
+    doc.text('Établissement référencé : '+account.bank_name);
+    doc.text('Adresse de référence : '+(account.bank_address||'Non renseignée'));
+    doc.text('Titulaire : '+account.holder);
+    doc.text('Pays : '+account.country);
+    doc.text('Référence interne : '+account.reference);
+    doc.text('Devise : '+account.currency);
+    doc.text('IBAN déclaré (non vérifié) : '+(account.iban||'Non renseigné'));
+    doc.text('BIC / SWIFT déclaré (non vérifié) : '+(account.swift||'Non renseigné'));
+    doc.text('Période : '+from+' au '+to);
+
+    doc.moveDown().text('Solde d’ouverture : '+fmt(opening));
+    doc.moveDown(.5).fontSize(9)
+      .text('Date | Type | Description | Montant | Solde après opération');
+    doc.moveTo(48,doc.y+4).lineTo(547,doc.y+4).stroke();
+    doc.moveDown(.6);
+
+    for(const m of movements){
+      const label=m.kind==='opening'?'Ouverture':
+        m.kind==='credit'?'Crédit':'Débit';
+      const amount=(m.kind==='debit'?'-':'+')+fmt(m.amount_cents);
+
+      doc.fontSize(8).fillColor('#222').text(
+        `${m.created_at.slice(0,10)} | ${label} | ${m.description} | ${amount} | ${fmt(m.balance_after_cents)}`,
+        {width:499}
+      );
+
+      if(doc.y>720){
+        doc.addPage();
+        doc.fontSize(8);
+      }
+    }
+
+    doc.moveDown().fontSize(11).fillColor('#123b35')
+      .text('Solde de clôture : '+fmt(closing));
+    doc.moveDown().fontSize(8).fillColor('#a12626')
+      .text('Ce document est un relevé interne de démonstration. Il ne constitue pas un relevé bancaire officiel, ne prouve aucun dépôt auprès de la banque référencée et ne permet aucune opération de paiement.');
+
+    doc.end();
+  } catch(error) {
+    console.error('INDEPENDENT_HOLDER_STATEMENT_FAILED',error);
+    if(!res.headersSent)res.status(500).json({error:'STATEMENT_GENERATION_FAILED'});
+    else res.destroy(error);
+  }
+});
 
 
 /* BID_REMITTANCE_MODULE_V1 — routes isolées */

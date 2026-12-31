@@ -4,118 +4,1721 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Espace bancaire — BID</title>
+<title>Espace bancaire indépendant — BID</title>
 <style>
+:root{
+ --primary:#087b53;--primary-dark:#075b40;--soft:#eaf5ef;
+ --accent:#b9d9c9;--bg:#f4f7f5;--surface:#fff;
+ --text:#172b24;--muted:#718078;--border:#e2eae5;
+ --danger:#a52b36;--shadow:0 8px 30px #173d2810;
+}
 *{box-sizing:border-box}
-body{margin:0;background:#f2f5f8;color:#17243a;font-family:Arial,sans-serif}
-header{background:#102b50;color:white;padding:25px 20px}
-header .brand{font-size:13px;letter-spacing:1.5px;color:#c7d8ef}
-main{max-width:850px;margin:30px auto;padding:0 16px}
-.card{background:white;border:1px solid #dce4ed;border-radius:14px;padding:24px;margin-bottom:18px;box-shadow:0 5px 20px #142b4810}
-.notice{background:#fff6df;border:1px solid #e7d39b;color:#70551a;padding:13px;border-radius:9px;font-size:13px;line-height:1.5}
-label{display:block;font-weight:600;margin:14px 0 6px}
-input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px}
-button{padding:12px 18px;border:0;border-radius:8px;background:#174a7e;color:white;font-weight:700;cursor:pointer;margin-top:16px}
-button.secondary{background:#64748b}
-.muted{color:#64748b;font-size:13px}
-#error{color:#a32929}
-table{width:100%;border-collapse:collapse;margin-top:12px}
-th,td{text-align:left;padding:10px 7px;border-bottom:1px solid #e5eaf0;font-size:13px}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,Arial,sans-serif}
+body.theme-ubs{--primary:#171717;--primary-dark:#000;--soft:#f1eeee;--accent:#d7caca;--bg:#f5f4f3;--text:#222;--danger:#c21e32}
+body.theme-attijari{--primary:#b51f2b;--primary-dark:#851522;--soft:#faeeee;--accent:#e9c5c8;--bg:#f7f4f4;--text:#302426;--danger:#a51c27}
+body.theme-dib{--primary:#087b53;--primary-dark:#075b40;--soft:#eaf5ef}
+body.theme-generic{--primary:#174a7e;--primary-dark:#102b50;--soft:#edf3f9;--accent:#c9d8e8;--bg:#f3f6fa;--text:#17243a}
+button,input{font:inherit}
+button{cursor:pointer}
+.topbar{height:76px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 30px;position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.3px}
+.brand-mark{width:40px;height:40px;border-radius:12px;background:var(--primary);color:white;display:grid;place-items:center;font-size:19px}
+.brand small{display:block;font-size:10px;color:var(--muted);font-weight:600;letter-spacing:1.5px;margin-top:3px}
+.top-actions{display:flex;align-items:center;gap:12px}
+.top-bank{font-size:13px;color:var(--muted);font-weight:700}
+.logout{border:1px solid var(--border);background:white;color:var(--text);border-radius:9px;padding:10px 14px;font-weight:700}
+.layout{display:grid;grid-template-columns:245px minmax(0,1fr);min-height:calc(100vh - 76px)}
+.sidebar{background:var(--surface);border-right:1px solid var(--border);padding:25px 16px}
+.profile-mini{padding:12px 13px 23px;border-bottom:1px solid var(--border);margin-bottom:18px}
+.avatar{width:42px;height:42px;border-radius:50%;background:var(--soft);color:var(--primary);display:grid;place-items:center;font-weight:800;margin-bottom:10px}
+.profile-mini strong{display:block;font-size:14px}
+.profile-mini span{font-size:11px;color:var(--muted)}
+.nav-label{font-size:10px;color:var(--muted);font-weight:800;letter-spacing:1.5px;padding:10px 12px}
+.nav{display:flex;flex-direction:column;gap:5px}
+.nav button{border:0;background:transparent;color:#65736c;text-align:left;padding:12px;border-radius:9px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:12px}
+.nav button.active{background:var(--soft);color:var(--primary)}
+.nav .ico{width:20px;text-align:center;font-size:17px}
+.main{padding:32px clamp(18px,4vw,52px);max-width:1450px;width:100%;margin:0 auto}
+.notice{padding:12px 15px;border:1px solid #ead9a9;background:#fff9e9;color:#70551a;border-radius:10px;font-size:12px;line-height:1.55;margin-bottom:24px}
+.page{display:none}.page.active{display:block}
+.page-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;margin-bottom:24px}
+.page-heading h1{font-size:26px;margin:0 0 7px;letter-spacing:-.7px}
+.page-heading p{font-size:13px;color:var(--muted);margin:0}
+.eyebrow{font-size:10px;letter-spacing:1.7px;color:var(--primary);font-weight:800;margin-bottom:9px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px;margin-bottom:19px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:15px;padding:21px;box-shadow:var(--shadow);min-width:0}
+.balance-card{background:var(--primary);color:white;border:0;grid-column:span 2;min-height:190px;position:relative;overflow:hidden}
+.balance-card:after{content:"";position:absolute;width:220px;height:220px;border:1px solid #ffffff25;border-radius:50%;right:-50px;top:-90px;box-shadow:0 0 0 28px #ffffff0b,0 0 0 58px #ffffff08}
+.card-label{font-size:12px;color:var(--muted);font-weight:700}
+.balance-card .card-label{color:#ffffffbd}
+.balance{font-size:34px;font-weight:800;letter-spacing:-1px;margin:18px 0 9px}
+.balance-sub{font-size:12px;color:#ffffffc9}
+.card-title{font-size:14px;font-weight:800;margin:0 0 17px}
+.stat-value{font-size:20px;font-weight:800;margin-top:12px}
+.bank-chip{display:inline-flex;background:var(--soft);color:var(--primary);border-radius:20px;padding:7px 11px;font-size:11px;font-weight:800;margin-top:14px}
+.quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}
+.quick button{background:white;border:1px solid var(--border);border-radius:12px;padding:16px 10px;text-align:center;color:var(--text);font-size:12px;font-weight:700}
+.quick button span{display:block;font-size:21px;margin-bottom:8px;color:var(--primary)}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:15px;padding:22px;margin-bottom:18px;box-shadow:var(--shadow)}
+.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.panel-head h2{font-size:15px;margin:0}
+.link-button{border:0;background:transparent;color:var(--primary);font-size:12px;font-weight:800}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:560px}
+th{text-align:left;font-size:10px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);padding:12px 10px;border-bottom:1px solid var(--border)}
+td{font-size:12px;padding:14px 10px;border-bottom:1px solid var(--border)}
+tr:last-child td{border-bottom:0}
+.amount-credit{color:#138052;font-weight:800}.amount-debit{color:var(--danger);font-weight:800}
+.status{display:inline-block;padding:6px 9px;border-radius:20px;background:var(--soft);color:var(--primary);font-size:10px;font-weight:800}
+.details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}
+.detail{padding:15px 0;border-bottom:1px solid var(--border);min-width:0}
+.detail span{display:block;font-size:11px;color:var(--muted);margin-bottom:7px}
+.detail strong{font-size:13px;overflow-wrap:anywhere}
+.empty{padding:28px 12px;text-align:center;color:var(--muted);font-size:13px}
+.document-row,.notification{display:flex;align-items:center;gap:14px;padding:15px 0;border-bottom:1px solid var(--border)}
+.document-row:last-child,.notification:last-child{border-bottom:0}
+.doc-icon,.notif-icon{width:40px;height:40px;border-radius:11px;background:var(--soft);display:grid;place-items:center;color:var(--primary);font-size:18px;flex-shrink:0}
+.document-row strong,.notification strong{display:block;font-size:13px;margin-bottom:5px}
+.document-row small,.notification small{color:var(--muted);font-size:11px}
+.action{margin-left:auto;background:var(--primary);color:white;border:0;border-radius:9px;padding:10px 13px;font-size:11px;font-weight:800;white-space:nowrap}
+.secondary{background:white;color:var(--primary);border:1px solid var(--primary)}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.field label{display:block;font-size:11px;color:var(--muted);font-weight:700;margin-bottom:7px}
+.field input{width:100%;padding:12px;border:1px solid var(--border);border-radius:9px;background:#fafcfb;color:var(--text);font-size:13px}
+.field input:disabled{opacity:1}
+.small-note{font-size:11px;color:var(--muted);line-height:1.6}
+.footer{text-align:center;color:var(--muted);font-size:10px;padding:30px 10px}
+#login{max-width:430px;margin:70px auto}
+#login h1{font-size:25px}
+#login label{display:block;font-size:12px;font-weight:700;margin:15px 0 7px}
+#login input{width:100%;padding:13px;border:1px solid var(--border);border-radius:9px}
+.primary-button{width:100%;background:var(--primary);color:white;border:0;border-radius:9px;padding:13px;margin-top:18px;font-weight:800}
+#error{color:var(--danger);font-size:12px}
 #dashboard{display:none}
-.balance{font-size:30px;font-weight:700;color:#174a7e;margin:8px 0}
+.mobile-menu{display:none}
+@media(max-width:850px){
+ .layout{grid-template-columns:1fr}
+ .sidebar{padding:10px 12px;border-right:0;border-bottom:1px solid var(--border);overflow-x:auto}
+ .profile-mini,.nav-label{display:none}
+ .nav{flex-direction:row;min-width:max-content}
+ .nav button{padding:10px 12px}
+ .main{padding:24px 16px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:540px){
+ .topbar{height:65px;padding:0 14px}
+ .top-bank{display:none}
+ .layout{min-height:calc(100vh - 65px)}
+ .grid{grid-template-columns:1fr}
+ .balance-card{grid-column:span 1}
+ .quick{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .details,.form-grid{grid-template-columns:1fr}
+ .page-heading h1{font-size:22px}
+ .balance{font-size:29px}
+ .card,.panel{padding:17px}
+ .logout{padding:9px 10px;font-size:11px}
+}
+
+/* UBS SWISS INTERFACE V1 */
+body.theme-ubs{
+ --primary:#171717;
+ --primary-dark:#080808;
+ --soft:#f3eeee;
+ --accent:#d9c5c5;
+ --bg:#f4f4f4;
+ --surface:#ffffff;
+ --text:#202020;
+ --muted:#777777;
+ --border:#e6e6e6;
+ --danger:#c51e32;
+ --shadow:0 2px 12px rgba(0,0,0,.045);
+}
+body.theme-ubs .topbar{
+ height:72px;
+ padding:0 34px;
+ background:#fff;
+ border-bottom:1px solid #e5e5e5;
+}
+body.theme-ubs .brand{gap:14px;letter-spacing:0}
+body.theme-ubs .brand-mark{
+ width:38px;height:38px;border-radius:5px;
+ background:#171717;color:#fff;font-size:17px;
+}
+body.theme-ubs .brand small{
+ color:#777;font-size:9px;letter-spacing:1.3px;
+}
+body.theme-ubs .layout{
+ grid-template-columns:260px minmax(0,1fr);
+ background:#f4f4f4;
+}
+body.theme-ubs .sidebar{
+ background:#fff;border-right:1px solid #e6e6e6;
+ padding:27px 18px;
+}
+body.theme-ubs .profile-mini{
+ padding:12px 14px 25px;margin-bottom:20px;
+}
+body.theme-ubs .avatar{
+ width:43px;height:43px;border-radius:50%;
+ background:#f1eeee;color:#202020;
+}
+body.theme-ubs .nav-label{
+ color:#888;letter-spacing:1.2px;font-size:9px;
+}
+body.theme-ubs .nav{gap:4px}
+body.theme-ubs .nav button{
+ color:#444;border-radius:5px;
+ padding:13px 14px;font-size:13px;font-weight:600;
+}
+body.theme-ubs .nav button.active{
+ background:#f4eeee;color:#171717;
+ box-shadow:inset 3px 0 0 #c51e32;
+}
+body.theme-ubs .nav .ico{font-size:17px}
+body.theme-ubs .main{
+ max-width:1540px;padding:34px clamp(20px,4vw,58px);
+}
+body.theme-ubs .notice{
+ background:#fff;border:1px solid #e5e5e5;
+ border-left:3px solid #c51e32;color:#555;
+ border-radius:3px;padding:13px 16px;
+}
+body.theme-ubs .page-heading{margin-bottom:27px}
+body.theme-ubs .page-heading h1{
+ color:#171717;font-size:28px;font-weight:700;
+ letter-spacing:-.6px;
+}
+body.theme-ubs .eyebrow{
+ color:#777;letter-spacing:1.4px;font-size:9px;
+}
+body.theme-ubs .grid{gap:16px}
+body.theme-ubs .card,
+body.theme-ubs .panel{
+ border:1px solid #e7e7e7;border-radius:5px;
+ box-shadow:0 2px 10px rgba(0,0,0,.035);
+}
+body.theme-ubs .balance-card{
+ background:#202020;color:#fff;border:0;
+ border-radius:5px;
+}
+body.theme-ubs .balance-card:after{border-color:#ffffff18}
+body.theme-ubs .balance{font-size:35px;font-weight:700}
+body.theme-ubs .card-label{color:#777}
+body.theme-ubs .balance-card .card-label{color:#ffffffbd}
+body.theme-ubs .stat-value{font-size:19px}
+body.theme-ubs .bank-chip{
+ background:#f2eeee;color:#333;border-radius:3px;
+}
+body.theme-ubs .quick button{
+ border:1px solid #e5e5e5;border-radius:5px;
+ background:#fff;color:#333;text-align:left;
+ padding:17px;
+}
+body.theme-ubs .quick button span{color:#c51e32}
+body.theme-ubs .panel-head h2{font-size:15px}
+body.theme-ubs th{
+ color:#777;font-size:9px;letter-spacing:.7px;
+}
+body.theme-ubs td{color:#333}
+body.theme-ubs .amount-credit{color:#28734b}
+body.theme-ubs .amount-debit{color:#c51e32}
+body.theme-ubs .status{
+ background:#f2eeee;color:#333;border-radius:3px;
+}
+body.theme-ubs .doc-icon,
+body.theme-ubs .notif-icon{
+ background:#f4eeee;color:#c51e32;border-radius:5px;
+}
+body.theme-ubs .action,
+body.theme-ubs .primary-button{
+ background:#171717;border-radius:4px;
+}
+body.theme-ubs .logout{
+ border-radius:4px;background:#fff;
+}
+body.theme-ubs input,
+body.theme-ubs .field input{border-radius:4px}
+body.theme-ubs .footer{color:#888}
+@media(max-width:850px){
+ body.theme-ubs .layout{grid-template-columns:1fr}
+ body.theme-ubs .sidebar{padding:10px 12px}
+ body.theme-ubs .nav button{padding:11px 12px}
+}
+@media(max-width:540px){
+ body.theme-ubs .topbar{height:65px;padding:0 14px}
+ body.theme-ubs .main{padding:22px 14px}
+ body.theme-ubs .page-heading h1{font-size:23px}
+}
+
+
+/* UBS SWISS LAYOUT V2 */
+body.theme-ubs .layout{
+ grid-template-columns:250px minmax(0,1fr);
+}
+body.theme-ubs .sidebar{
+ position:sticky;
+ top:72px;
+ height:calc(100vh - 72px);
+ overflow-y:auto;
+}
+body.theme-ubs .profile-mini{
+ display:grid;
+ grid-template-columns:43px minmax(0,1fr);
+ column-gap:12px;
+ align-items:center;
+ padding:8px 10px 22px;
+}
+body.theme-ubs .profile-mini .avatar{
+ grid-row:span 2;
+ margin:0;
+}
+body.theme-ubs .profile-mini strong{
+ align-self:end;
+}
+body.theme-ubs .profile-mini span{
+ align-self:start;
+}
+body.theme-ubs .nav{
+ gap:3px;
+}
+body.theme-ubs .nav button{
+ min-height:45px;
+ padding:12px 13px;
+ transition:background .15s ease,color .15s ease;
+}
+body.theme-ubs .nav button:hover{
+ background:#f7f4f4;
+ color:#171717;
+}
+body.theme-ubs .nav button.active{
+ background:#f4eeee;
+ color:#171717;
+ font-weight:750;
+}
+body.theme-ubs .nav button.active .ico{
+ color:#c51e32;
+}
+body.theme-ubs .main{
+ max-width:1600px;
+ padding-top:30px;
+}
+body.theme-ubs .page-heading{
+ align-items:center;
+ border-bottom:1px solid #e7e7e7;
+ padding-bottom:19px;
+}
+body.theme-ubs #page-home .grid{
+ grid-template-columns:minmax(0,1.6fr) minmax(230px,1fr);
+ align-items:stretch;
+}
+body.theme-ubs #page-home .balance-card{
+ grid-column:auto;
+ min-height:205px;
+ display:flex;
+ flex-direction:column;
+ justify-content:center;
+ padding:28px;
+}
+body.theme-ubs #page-home .grid > .card:not(.balance-card){
+ display:flex;
+ flex-direction:column;
+ justify-content:center;
+ min-height:205px;
+}
+body.theme-ubs #page-home .quick{
+ grid-template-columns:repeat(4,minmax(0,1fr));
+ gap:10px;
+}
+body.theme-ubs #page-home .quick button{
+ min-height:83px;
+ display:flex;
+ flex-direction:column;
+ align-items:flex-start;
+ justify-content:center;
+ gap:7px;
+ font-size:12px;
+}
+body.theme-ubs #page-home .quick button span{
+ margin:0;
+ font-size:19px;
+}
+body.theme-ubs .panel{
+ padding:22px 24px;
+}
+body.theme-ubs .panel-head{
+ padding-bottom:13px;
+ border-bottom:1px solid #ededed;
+}
+body.theme-ubs table{
+ min-width:620px;
+}
+body.theme-ubs th{
+ padding:14px 12px;
+}
+body.theme-ubs td{
+ padding:16px 12px;
+}
+body.theme-ubs #page-accounts .panel,
+body.theme-ubs #page-profile .panel{
+ max-width:1050px;
+}
+body.theme-ubs #page-history .panel,
+body.theme-ubs #page-transfers .panel{
+ width:100%;
+}
+body.theme-ubs .details{
+ column-gap:35px;
+}
+body.theme-ubs .detail{
+ padding:18px 0;
+}
+@media(max-width:850px){
+ body.theme-ubs .layout{
+  grid-template-columns:1fr;
+ }
+ body.theme-ubs .sidebar{
+  position:sticky;
+  top:65px;
+  z-index:4;
+  height:auto;
+  overflow-x:auto;
+  padding:8px 12px;
+ }
+ body.theme-ubs .profile-mini,
+ body.theme-ubs .nav-label{
+  display:none;
+ }
+ body.theme-ubs .nav{
+  flex-direction:row;
+  width:max-content;
+  min-width:100%;
+ }
+ body.theme-ubs .nav button{
+  min-height:42px;
+  white-space:nowrap;
+ }
+ body.theme-ubs .nav button.active{
+  box-shadow:inset 0 -3px 0 #c51e32;
+ }
+ body.theme-ubs #page-home .grid{
+  grid-template-columns:1fr 1fr;
+ }
+ body.theme-ubs #page-home .balance-card{
+  grid-column:span 2;
+ }
+}
+@media(max-width:540px){
+ body.theme-ubs .sidebar{
+  top:65px;
+ }
+ body.theme-ubs .main{
+  padding:19px 13px;
+ }
+ body.theme-ubs .page-heading{
+  align-items:flex-start;
+ }
+ body.theme-ubs .page-heading h1{
+  font-size:22px;
+ }
+ body.theme-ubs #page-home .grid{
+  grid-template-columns:1fr;
+ }
+ body.theme-ubs #page-home .balance-card{
+  grid-column:auto;
+ }
+ body.theme-ubs #page-home .grid > .card:not(.balance-card){
+  min-height:125px;
+ }
+ body.theme-ubs #page-home .quick{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+ }
+ body.theme-ubs .panel{
+  padding:16px 13px;
+ }
+}
+
+
+/* ZKB SWISS INTERFACE V1 */
+body.theme-zkb{
+ --primary:#006b54;
+ --primary-dark:#004f40;
+ --soft:#e8f3ef;
+ --accent:#b9d8cd;
+ --bg:#f2f5f7;
+ --surface:#ffffff;
+ --text:#17352e;
+ --muted:#687b75;
+ --border:#dfe8e5;
+ --danger:#bd3440;
+ --shadow:0 3px 14px rgba(19,54,44,.055);
+}
+body.theme-zkb .topbar{
+ height:74px;
+ background:#fff;
+ border-bottom:3px solid #007c64;
+ padding:0 32px;
+}
+body.theme-zkb .brand-mark{
+ border-radius:4px;
+ background:#006b54;
+ color:#fff;
+}
+body.theme-zkb .brand small{
+ color:#687b75;
+}
+body.theme-zkb .layout{
+ grid-template-columns:255px minmax(0,1fr);
+ background:#f2f5f7;
+}
+body.theme-zkb .sidebar{
+ background:#fff;
+ border-right:1px solid #dfe8e5;
+ padding:26px 17px;
+}
+body.theme-zkb .profile-mini{
+ padding:12px 13px 23px;
+}
+body.theme-zkb .avatar{
+ background:#e8f3ef;
+ color:#006b54;
+ border-radius:7px;
+}
+body.theme-zkb .nav-label{
+ color:#71847d;
+}
+body.theme-zkb .nav{
+ gap:5px;
+}
+body.theme-zkb .nav button{
+ color:#435b53;
+ border-radius:6px;
+ padding:13px 12px;
+ font-weight:650;
+}
+body.theme-zkb .nav button:hover{
+ background:#f0f6f3;
+ color:#006b54;
+}
+body.theme-zkb .nav button.active{
+ background:#e8f3ef;
+ color:#005b48;
+ box-shadow:inset 3px 0 0 #00866c;
+}
+body.theme-zkb .nav button.active .ico{
+ color:#00866c;
+}
+body.theme-zkb .main{
+ max-width:1580px;
+ padding:32px clamp(20px,4vw,55px);
+}
+body.theme-zkb .notice{
+ background:#fff;
+ border:1px solid #dfe8e5;
+ border-left:3px solid #00866c;
+ border-radius:5px;
+ color:#49645a;
+}
+body.theme-zkb .page-heading{
+ border-bottom:1px solid #dfe8e5;
+ padding-bottom:18px;
+ margin-bottom:25px;
+}
+body.theme-zkb .page-heading h1{
+ color:#17352e;
+ font-size:27px;
+ font-weight:700;
+}
+body.theme-zkb .eyebrow{
+ color:#00745c;
+}
+body.theme-zkb .card,
+body.theme-zkb .panel{
+ border:1px solid #dfe8e5;
+ border-radius:8px;
+ box-shadow:0 3px 12px rgba(19,54,44,.045);
+}
+body.theme-zkb .balance-card{
+ background:#006b54;
+ border-radius:8px;
+ color:#fff;
+}
+body.theme-zkb .balance-card:after{
+ border-color:#ffffff25;
+}
+body.theme-zkb .balance{
+ font-size:35px;
+ font-weight:750;
+}
+body.theme-zkb .balance-card .card-label{
+ color:#d5ebe3;
+}
+body.theme-zkb .bank-chip{
+ background:#e8f3ef;
+ color:#006b54;
+ border-radius:5px;
+}
+body.theme-zkb .quick button{
+ background:#fff;
+ border:1px solid #dfe8e5;
+ border-radius:7px;
+ color:#24483d;
+}
+body.theme-zkb .quick button span{
+ color:#00866c;
+}
+body.theme-zkb .panel-head{
+ border-bottom:1px solid #e5ece9;
+ padding-bottom:13px;
+}
+body.theme-zkb th{
+ color:#657c73;
+}
+body.theme-zkb td{
+ color:#29473d;
+}
+body.theme-zkb .amount-credit{
+ color:#00805f;
+}
+body.theme-zkb .amount-debit{
+ color:#bd3440;
+}
+body.theme-zkb .status{
+ background:#e8f3ef;
+ color:#006b54;
+ border-radius:5px;
+}
+body.theme-zkb .doc-icon,
+body.theme-zkb .notif-icon{
+ background:#e8f3ef;
+ color:#00745c;
+ border-radius:7px;
+}
+body.theme-zkb .action,
+body.theme-zkb .primary-button{
+ background:#006b54;
+ border-radius:5px;
+}
+body.theme-zkb .logout{
+ border-radius:5px;
+}
+body.theme-zkb .detail{
+ border-bottom-color:#e3ebe7;
+}
+@media(max-width:850px){
+ body.theme-zkb .layout{
+  grid-template-columns:1fr;
+ }
+ body.theme-zkb .sidebar{
+  padding:9px 12px;
+ }
+ body.theme-zkb .profile-mini,
+ body.theme-zkb .nav-label{
+  display:none;
+ }
+ body.theme-zkb .nav{
+  flex-direction:row;
+  width:max-content;
+  min-width:100%;
+ }
+ body.theme-zkb .nav button{
+  white-space:nowrap;
+  padding:11px 12px;
+ }
+ body.theme-zkb .nav button.active{
+  box-shadow:inset 0 -3px 0 #00866c;
+ }
+}
+@media(max-width:540px){
+ body.theme-zkb .topbar{
+  height:65px;
+  padding:0 14px;
+ }
+ body.theme-zkb .main{
+  padding:20px 14px;
+ }
+ body.theme-zkb .page-heading h1{
+  font-size:23px;
+ }
+ body.theme-zkb .panel{
+  padding:16px 13px;
+ }
+}
+
+
+/* SWISS BANK DASHBOARD DISTINCT PRESENTATION */
+body.theme-ubs #page-home .page-heading{
+ border-bottom:1px solid #dedede;
+ padding-bottom:20px;
+}
+body.theme-ubs #page-home .balance-card{
+ background:#171717;
+ color:#fff;
+ border-top:4px solid #e60000;
+ border-radius:3px;
+ box-shadow:0 5px 18px rgba(0,0,0,.09);
+}
+body.theme-ubs #page-home .balance-card .card-label{
+ color:#e5e5e5;
+}
+body.theme-ubs #page-home .quick button{
+ border:1px solid #dedede;
+ border-radius:3px;
+ background:#fff;
+ color:#171717;
+ min-height:76px;
+}
+body.theme-ubs #page-home .quick button:hover{
+ border-color:#e60000;
+ background:#fafafa;
+}
+body.theme-ubs #page-home .panel{
+ border:1px solid #dedede;
+ border-radius:3px;
+ box-shadow:0 2px 8px rgba(0,0,0,.035);
+}
+body.theme-ubs #page-home .panel-head{
+ border-bottom:2px solid #171717;
+}
+body.theme-ubs #page-home .bank-chip{
+ border-radius:2px;
+}
+
+body.theme-zkb #page-home .page-heading{
+ border-bottom:1px solid #d7e5e7;
+ padding-bottom:20px;
+}
+body.theme-zkb #page-home .balance-card{
+ background:linear-gradient(125deg,#075b78,#087f83);
+ color:#fff;
+ border-top:4px solid #a8cf36;
+ border-radius:8px;
+ box-shadow:0 6px 20px rgba(5,75,95,.14);
+}
+body.theme-zkb #page-home .balance-card .card-label{
+ color:#e2f3f1;
+}
+body.theme-zkb #page-home .quick button{
+ border:1px solid #d5e4e6;
+ border-radius:8px;
+ background:#fff;
+ color:#075b78;
+ min-height:82px;
+}
+body.theme-zkb #page-home .quick button:hover{
+ border-color:#8dbb35;
+ background:#f4f9f5;
+}
+body.theme-zkb #page-home .panel{
+ border:1px solid #d5e4e6;
+ border-radius:8px;
+ box-shadow:0 3px 12px rgba(5,75,95,.055);
+}
+body.theme-zkb #page-home .panel-head{
+ border-bottom:2px solid #8dbb35;
+}
+body.theme-zkb #page-home .bank-chip{
+ border-radius:6px;
+}
+
+@media(max-width:700px){
+ body.theme-ubs #page-home .quick button,
+ body.theme-zkb #page-home .quick button{
+  min-height:64px;
+ }
+}
+
+
+/* SWISS INTERNAL PAGES DESIGN V1 */
+
+/* UBS — interface sobre, structurée et contrastée */
+body.theme-ubs .main .page:not(#page-home) .page-heading{
+ border-bottom:2px solid #e60000;
+ padding:0 0 19px;
+ margin-bottom:25px;
+}
+body.theme-ubs .main .page:not(#page-home) .page-heading .eyebrow{
+ color:#d00000;
+ font-size:10px;
+ font-weight:800;
+ letter-spacing:1.7px;
+}
+body.theme-ubs .main .page:not(#page-home) .page-heading h1{
+ color:#171717;
+ font-size:27px;
+ font-weight:650;
+ letter-spacing:-.65px;
+}
+body.theme-ubs .main .page:not(#page-home) .page-heading p{
+ color:#777;
+ font-size:13px;
+}
+body.theme-ubs .main .page:not(#page-home) .panel{
+ background:#fff;
+ border:1px solid #dedede;
+ border-top:3px solid #171717;
+ border-radius:2px;
+ box-shadow:0 3px 12px rgba(0,0,0,.035);
+ padding:23px;
+}
+body.theme-ubs .main .page:not(#page-home) .panel h2,
+body.theme-ubs .main .page:not(#page-home) .card-title{
+ color:#171717;
+ font-size:16px;
+ font-weight:700;
+ letter-spacing:-.2px;
+}
+body.theme-ubs .main .page:not(#page-home) .details{
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:0 25px;
+}
+body.theme-ubs .main .page:not(#page-home) .detail{
+ min-width:0;
+ padding:16px 0;
+ border-bottom:1px solid #e9e9e9;
+}
+body.theme-ubs .main .page:not(#page-home) .detail span{
+ display:block;
+ color:#777;
+ font-size:11px;
+ text-transform:uppercase;
+ letter-spacing:.65px;
+ margin-bottom:7px;
+}
+body.theme-ubs .main .page:not(#page-home) .detail strong{
+ color:#171717;
+ font-size:13px;
+ font-weight:650;
+ overflow-wrap:anywhere;
+}
+body.theme-ubs .main .page:not(#page-home) table thead th{
+ background:#f2f2f2;
+ color:#343434;
+ font-size:10px;
+ font-weight:800;
+ text-transform:uppercase;
+ letter-spacing:.65px;
+ border-bottom:2px solid #171717;
+}
+body.theme-ubs .main .page:not(#page-home) table td{
+ border-bottom:1px solid #e9e9e9;
+ color:#303030;
+ font-size:12px;
+}
+body.theme-ubs .main .page:not(#page-home) .status{
+ border-radius:2px;
+ border:1px solid #d8d8d8;
+ background:#f5f5f5;
+ color:#333;
+ padding:5px 9px;
+ font-size:10px;
+ font-weight:700;
+}
+body.theme-ubs .main .page:not(#page-home) .notification{
+ border-bottom:1px solid #e8e8e8;
+ padding:17px 3px;
+}
+body.theme-ubs .main .page:not(#page-home) .notif-icon{
+ background:#f4f4f4;
+ color:#d00000;
+ border:1px solid #e3e3e3;
+ border-radius:2px;
+}
+body.theme-ubs .main .page:not(#page-home) .document-row{
+ border-bottom:1px solid #e6e6e6;
+ padding:18px 0;
+}
+body.theme-ubs .main .page:not(#page-home) .doc-icon{
+ background:#f2f2f2;
+ color:#d00000;
+ border-radius:2px;
+}
+body.theme-ubs .main .page:not(#page-home) .action{
+ border-radius:2px;
+ background:#171717;
+ color:#fff;
+ font-weight:700;
+}
+body.theme-ubs .main .page:not(#page-home) .action:hover{
+ background:#d00000;
+}
+
+/* ZKB — interface claire, bleu profond et accents verts */
+body.theme-zkb .main .page:not(#page-home) .page-heading{
+ border-bottom:1px solid #cbdfe2;
+ padding:0 0 20px;
+ margin-bottom:25px;
+}
+body.theme-zkb .main .page:not(#page-home) .page-heading .eyebrow{
+ color:#087b83;
+ font-size:10px;
+ font-weight:800;
+ letter-spacing:1.5px;
+}
+body.theme-zkb .main .page:not(#page-home) .page-heading h1{
+ color:#075b78;
+ font-size:27px;
+ font-weight:700;
+ letter-spacing:-.5px;
+}
+body.theme-zkb .main .page:not(#page-home) .page-heading p{
+ color:#627b82;
+ font-size:13px;
+}
+body.theme-zkb .main .page:not(#page-home) .panel{
+ background:#fff;
+ border:1px solid #d5e5e7;
+ border-top:3px solid #087b83;
+ border-radius:9px;
+ box-shadow:0 5px 17px rgba(5,75,95,.055);
+ padding:24px;
+}
+body.theme-zkb .main .page:not(#page-home) .panel h2,
+body.theme-zkb .main .page:not(#page-home) .card-title{
+ color:#075b78;
+ font-size:16px;
+ font-weight:700;
+}
+body.theme-zkb .main .page:not(#page-home) .details{
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:0 24px;
+}
+body.theme-zkb .main .page:not(#page-home) .detail{
+ min-width:0;
+ padding:17px 0;
+ border-bottom:1px solid #e4eeee;
+}
+body.theme-zkb .main .page:not(#page-home) .detail span{
+ display:block;
+ color:#668087;
+ font-size:11px;
+ font-weight:650;
+ margin-bottom:7px;
+}
+body.theme-zkb .main .page:not(#page-home) .detail strong{
+ color:#174f62;
+ font-size:13px;
+ font-weight:700;
+ overflow-wrap:anywhere;
+}
+body.theme-zkb .main .page:not(#page-home) table thead th{
+ background:#edf5f5;
+ color:#075b78;
+ font-size:10px;
+ font-weight:800;
+ text-transform:uppercase;
+ letter-spacing:.55px;
+ border-bottom:2px solid #8dbb35;
+}
+body.theme-zkb .main .page:not(#page-home) table td{
+ border-bottom:1px solid #e4eeee;
+ color:#315c68;
+ font-size:12px;
+}
+body.theme-zkb .main .page:not(#page-home) .status{
+ border-radius:20px;
+ border:1px solid #d5e6d0;
+ background:#f1f8ed;
+ color:#47752c;
+ padding:5px 10px;
+ font-size:10px;
+ font-weight:750;
+}
+body.theme-zkb .main .page:not(#page-home) .notification{
+ border-bottom:1px solid #e1eded;
+ padding:18px 5px;
+}
+body.theme-zkb .main .page:not(#page-home) .notif-icon{
+ background:#edf6f5;
+ color:#087b83;
+ border:1px solid #d4e8e5;
+ border-radius:8px;
+}
+body.theme-zkb .main .page:not(#page-home) .document-row{
+ border-bottom:1px solid #e1eded;
+ padding:19px 0;
+}
+body.theme-zkb .main .page:not(#page-home) .doc-icon{
+ background:#edf6f5;
+ color:#087b83;
+ border-radius:8px;
+}
+body.theme-zkb .main .page:not(#page-home) .action{
+ border-radius:7px;
+ background:#075b78;
+ color:#fff;
+ font-weight:700;
+}
+body.theme-zkb .main .page:not(#page-home) .action:hover{
+ background:#087b83;
+}
+
+/* Adaptation aux écrans mobiles */
+@media(max-width:700px){
+ body.theme-ubs .main .page:not(#page-home) .panel,
+ body.theme-zkb .main .page:not(#page-home) .panel{
+  padding:16px;
+ }
+ body.theme-ubs .main .page:not(#page-home) .details,
+ body.theme-zkb .main .page:not(#page-home) .details{
+  grid-template-columns:1fr;
+ }
+ body.theme-ubs .main .page:not(#page-home) .page-heading h1,
+ body.theme-zkb .main .page:not(#page-home) .page-heading h1{
+  font-size:23px;
+ }
+ body.theme-ubs .main .page:not(#page-home) .document-row,
+ body.theme-zkb .main .page:not(#page-home) .document-row{
+  gap:12px;
+  flex-wrap:wrap;
+ }
+}
+
 </style>
 </head>
-<body>
-<header>
- <div class="brand">BID · PLATEFORME</div>
- <h1 id="bankName">Espace bancaire</h1>
- <div id="country"></div>
-</header>
-<main>
- <div class="notice">
-  <strong>Information importante :</strong> cet espace  de la BID.
-  Il est exploité  approuvé par la banque référencée.  service bancaire,
-  dépôt, paiement ou transfert bancaire fourni.
+<body class="theme-dib">
+<header class="topbar">
+ <div class="brand">
+  <div class="brand-mark" id="brandMark">B</div>
+  <div><span id="brandName">Espace bancaire</span><small>PORTAIL INDÉPENDANT BID</small></div>
  </div>
- <section class="card" id="login">
-  <h2>Se connecter</h2>
-  <p class="muted">Utilisez les identifiants qui vous ont été attribués.</p>
-  <form id="loginForm">
-   <label for="username">Identifiant</label>
-   <input id="username" name="username" autocomplete="username" required maxlength="40">
-   <label for="password">Mot de passe</label>
-   <input id="password" name="password" type="password" autocomplete="current-password" required>
-   <button type="submit">Se connecter</button>
-  </form>
-  <p id="error" role="alert"></p>
- </section>
- <section class="card" id="dashboard">
-  <h2>Espace personnel</h2>
-  <p id="holder"></p>
-  <p class="muted" id="reference"></p>
-  <div class="muted">Solde enregistré</div>
-  <div class="balance" id="balance"></div>
-  <h3>Historique des mouvements</h3>
-  <div style="overflow-x:auto">
-   <table><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Montant</th><th>Solde après</th></tr></thead>
-   <tbody id="movements"></tbody></table>
-  </div>
-  <button class="secondary" id="logout">Se déconnecter</button>
- </section>
- <p class="muted">© 2026 — Plateforme de présentation BID.</p>
-</main>
+ <div class="top-actions">
+  <span class="top-bank" id="topBank"></span>
+  <select id="languageSelect" aria-label="Language" class="logout">
+   <option value="de">Deutsch</option>
+   <option value="fr">Français</option>
+   <option value="it">Italiano</option>
+   <option value="en">English</option>
+  </select>
+  <button class="logout" id="logout">Déconnexion</button>
+ </div>
+</header>
+
+<section id="login" class="card">
+ <div class="eyebrow">ESPACE PERSONNEL</div>
+ <h1>Connexion à votre compte</h1>
+ <p class="small-note">Utilisez les identifiants qui vous ont été attribués par l'administration de la plateforme BID.</p>
+ <form id="loginForm">
+  <label for="username">Identifiant</label>
+  <input id="username" autocomplete="username" required maxlength="40">
+  <label for="password">Mot de passe</label>
+  <input id="password" type="password" autocomplete="current-password" required>
+  <button class="primary-button" type="submit">Se connecter</button>
+ </form>
+ <p id="error" role="alert"></p>
+</section>
+
+<section id="dashboard">
+ <div class="layout">
+  <aside class="sidebar">
+   <div class="profile-mini">
+    <div class="avatar" id="avatar">B</div>
+    <strong id="miniHolder">Titulaire</strong>
+    <span id="miniReference"></span>
+   </div>
+   <div class="nav-label">MENU PRINCIPAL</div>
+   <nav class="nav" id="navigation">
+    <button class="active" data-page="home"><span class="ico">⌂</span>Accueil</button>
+    <button data-page="accounts"><span class="ico">▣</span>Mes comptes</button>
+    <button data-page="history"><span class="ico">↕</span>Historique</button>
+    <button data-page="transfers"><span class="ico">⇄</span>Virements</button>
+    <button data-page="notifications"><span class="ico">♧</span>Notifications</button>
+    <button data-page="documents"><span class="ico">▤</span>Documents</button>
+    <button data-page="profile"><span class="ico">◎</span>Profil</button>
+   </nav>
+  </aside>
+
+  <main class="main">
+   <div class="notice">
+    <strong>Information importante :</strong> cet espace est une présentation indépendante de la plateforme BID. Il n'est ni officiel ni affilié à la banque référencée. Les données sont des enregistrements internes BID. Aucun dépôt, paiement ou transfert bancaire réel n'est effectué par ce portail.
+   </div>
+
+   <section class="page active" id="page-home">
+    <div class="page-heading">
+     <div><div class="eyebrow">VOTRE ESPACE</div><h1 id="welcome">Bienvenue</h1><p>Vue d'ensemble de votre compte</p></div>
+     <span class="bank-chip" id="homeBank"></span>
+    </div>
+    <div class="grid">
+     <div class="card balance-card">
+      <div class="card-label">Solde enregistré dans la plateforme BID</div>
+      <div class="balance" id="balance">—</div>
+      <div class="balance-sub" id="balanceReference"></div>
+     </div>
+     <div class="card">
+      <div class="card-label">Établissement référencé</div>
+      <div class="stat-value" id="bankCard">—</div>
+      <div class="bank-chip" id="countryCard">—</div>
+     </div>
+    </div>
+    <div class="quick">
+     <button data-go="accounts"><span>▣</span>Mes coordonnées</button>
+     <button data-go="history"><span>↕</span>Historique</button>
+     <button data-go="transfers"><span>⇄</span>Virements</button>
+     <button data-go="documents"><span>▤</span>Relevé interne</button>
+    </div>
+    <div class="panel">
+     <div class="panel-head"><h2>Derniers mouvements enregistrés</h2><button class="link-button" data-go="history">Tout voir →</button></div>
+     <div class="table-wrap"><table><thead><tr><th>Date</th><th>Opération</th><th>Description</th><th>Montant</th></tr></thead><tbody id="recentMovements"></tbody></table></div>
+    </div>
+   </section>
+
+   <section class="page" id="page-accounts">
+    <div class="page-heading"><div><div class="eyebrow">INFORMATIONS BANCAIRES</div><h1>Mes comptes</h1><p>Coordonnées enregistrées pour votre compte</p></div></div>
+    <div class="panel">
+     <h2 class="card-title">Compte principal</h2>
+     <div class="details" id="accountDetails"></div>
+    </div>
+    <p class="small-note">Les coordonnées présentées sont des informations déclarées dans le dossier interne BID. Elles ne constituent pas une confirmation bancaire indépendante.</p>
+   </section>
+
+   <section class="page" id="page-history">
+    <div class="page-heading"><div><div class="eyebrow">ACTIVITÉ DU COMPTE</div><h1>Historique</h1><p>Mouvements effectivement enregistrés dans la base BID</p></div></div>
+    <div class="panel">
+     <div class="table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Montant</th><th>Solde après</th></tr></thead><tbody id="allMovements"></tbody></table></div>
+    </div>
+   </section>
+
+   <section class="page" id="page-transfers">
+    <div class="page-heading"><div><div class="eyebrow">SUIVI DES OPÉRATIONS</div><h1>Virements</h1><p>Suivi des virements associés à votre compte</p></div></div>
+    <div class="panel">
+     <div class="table-wrap"><table><thead><tr><th>Référence</th><th>Bénéficiaire</th><th>Date</th><th>Montant</th><th>Statut</th></tr></thead><tbody id="allTransfers"></tbody></table></div>
+     <p class="small-note">Cette rubrique affiche les virements enregistrés dans le système BID. Elle ne permet pas d'initier un transfert bancaire réel.</p>
+    </div>
+   </section>
+
+   <section class="page" id="page-notifications">
+    <div class="page-heading"><div><div class="eyebrow">INFORMATIONS DU COMPTE</div><h1>Notifications</h1><p>Alertes générées à partir des mouvements et statuts enregistrés</p></div></div>
+    <div class="panel" id="notificationList"></div>
+   </section>
+
+   <section class="page" id="page-documents">
+    <div class="page-heading"><div><div class="eyebrow">VOS DOCUMENTS</div><h1>Documents</h1><p>Documents internes disponibles pour votre espace</p></div></div>
+    <div class="panel">
+     <div class="document-row">
+      <div class="doc-icon">▤</div>
+      <div><strong>Relevé interne de démonstration</strong><small>Génération PDF · Données enregistrées dans BID</small></div>
+      <button class="action" id="downloadStatement">Télécharger</button>
+     </div>
+     <p class="small-note">Ce relevé est un document interne de démonstration, non émis ni validé par la banque référencée. Il ne constitue pas une preuve de dépôt ou de paiement.</p>
+    </div>
+   </section>
+
+   <section class="page" id="page-profile">
+    <div class="page-heading"><div><div class="eyebrow">VOS INFORMATIONS</div><h1>Profil</h1><p>Informations personnelles enregistrées dans votre dossier BID</p></div></div>
+    <div class="panel">
+     <div class="details" id="profileDetails"></div>
+     <p class="small-note">Pour toute correction de vos informations personnelles ou bancaires, contactez l'administration de la plateforme BID. Les modifications ne sont pas disponibles depuis cet espace.</p>
+    </div>
+   </section>
+
+   <div class="footer">© 2026 · Portail indépendant de démonstration BID · Aucune affiliation bancaire officielle</div>
+  </main>
+ </div>
+</section>
+
 <script>
 const slug=location.pathname.split('/').filter(Boolean).pop();
 const $=id=>document.getElementById(id);
-const money=(cents,currency)=>new Intl.NumberFormat('fr-FR',{style:'currency',currency}).format((cents||0)/100);
+let accountData=null;
+let portalData={transfers:[],notifications:[]};
+let currentLanguage='fr';
+const languageNames={de:'Deutsch',fr:'Français',it:'Italiano',en:'English'};
+const languageTexts={
+ de:{
+  logout:'Abmelden',loginTitle:'Anmeldung bei Ihrem Konto',
+  loginIntro:'Verwenden Sie die Zugangsdaten, die Ihnen von der BID-Plattformverwaltung mitgeteilt wurden.',
+  username:'Benutzername',password:'Passwort',loginButton:'Anmelden',
+  menu:'HAUPTMENÜ',home:'Startseite',accounts:'Meine Konten',
+  history:'Verlauf',transfers:'Überweisungen',notifications:'Benachrichtigungen',
+  documents:'Dokumente',profile:'Profil',welcome:'Willkommen',
+  overview:'Kontoübersicht',balance:'Bei BID gespeicherter Kontostand',
+  bank:'Referenziertes Institut',quickAccounts:'Kontodaten',
+  statement:'Interner Kontoauszug',recent:'Letzte erfasste Kontobewegungen',
+  date:'Datum',operation:'Vorgang',description:'Beschreibung',amount:'Betrag',
+  accountInfo:'BANKINFORMATIONEN',accountSubtitle:'Für Ihr Konto gespeicherte Angaben',
+  mainAccount:'Hauptkonto',activity:'KONTOAKTIVITÄT',
+  historySubtitle:'Tatsächlich in der BID-Datenbank gespeicherte Bewegungen',
+  tracking:'TRANSAKTIONSÜBERSICHT',transferSubtitle:'Überweisungen zu Ihrem Konto',
+  info:'KONTOINFORMATIONEN',alerts:'Benachrichtigungen',
+  documentsTitle:'IHRE DOKUMENTE',documentsSubtitle:'Interne Dokumente für Ihren Bereich',
+  download:'Herunterladen',personal:'IHRE ANGABEN',
+  profileSubtitle:'Persönliche Angaben in Ihrer BID-Akte',
+  notice:'Wichtiger Hinweis: Dieser Bereich ist eine unabhängige Darstellung der BID-Plattform. Er ist weder offiziell noch mit der genannten Bank verbunden. Die Daten sind interne BID-Einträge. Über dieses Portal werden keine echten Bankeinzahlungen, Zahlungen oder Überweisungen ausgeführt.',
+  noMovements:'Keine Kontobewegungen erfasst.',
+  noTransfers:'Keine Überweisungen zu diesem Konto vorhanden.',
+  noNotifications:'Keine Benachrichtigungen vorhanden.',
+  internalReference:'Interne Referenz: '
+ },
+ fr:{
+  logout:'Déconnexion',loginTitle:'Connexion à votre compte',
+  loginIntro:'Utilisez les identifiants qui vous ont été attribués par l’administration de la plateforme BID.',
+  username:'Identifiant',password:'Mot de passe',loginButton:'Se connecter',
+  menu:'MENU PRINCIPAL',home:'Accueil',accounts:'Mes comptes',
+  history:'Historique',transfers:'Virements',notifications:'Notifications',
+  documents:'Documents',profile:'Profil',welcome:'Bienvenue',
+  overview:'Vue d’ensemble de votre compte',balance:'Solde enregistré dans la plateforme BID',
+  bank:'Établissement référencé',quickAccounts:'Mes coordonnées',
+  statement:'Relevé interne',recent:'Derniers mouvements enregistrés',
+  date:'Date',operation:'Opération',description:'Description',amount:'Montant',
+  accountInfo:'INFORMATIONS BANCAIRES',accountSubtitle:'Coordonnées enregistrées pour votre compte',
+  mainAccount:'Compte principal',activity:'ACTIVITÉ DU COMPTE',
+  historySubtitle:'Mouvements effectivement enregistrés dans la base BID',
+  tracking:'SUIVI DES OPÉRATIONS',transferSubtitle:'Suivi des virements associés à votre compte',
+  info:'INFORMATIONS DU COMPTE',alerts:'Notifications',
+  documentsTitle:'VOS DOCUMENTS',documentsSubtitle:'Documents internes disponibles pour votre espace',
+  download:'Télécharger',personal:'VOS INFORMATIONS',
+  profileSubtitle:'Informations personnelles enregistrées dans votre dossier BID',
+  notice:'Information importante : cet espace est une présentation indépendante de la plateforme BID. Il n’est ni officiel ni affilié à la banque référencée. Les données sont des enregistrements internes BID. Aucun dépôt, paiement ou transfert bancaire réel n’est effectué par ce portail.',
+  noMovements:'Aucun mouvement enregistré.',
+  noTransfers:'Aucun virement associé à ce compte.',
+  noNotifications:'Aucune notification enregistrée.',
+  internalReference:'Référence interne : '
+ },
+ it:{
+  logout:'Esci',loginTitle:'Accedi al tuo conto',
+  loginIntro:'Utilizza le credenziali fornite dall’amministrazione della piattaforma BID.',
+  username:'Nome utente',password:'Password',loginButton:'Accedi',
+  menu:'MENU PRINCIPALE',home:'Home',accounts:'I miei conti',
+  history:'Cronologia',transfers:'Bonifici',notifications:'Notifiche',
+  documents:'Documenti',profile:'Profilo',welcome:'Benvenuto',
+  overview:'Panoramica del conto',balance:'Saldo registrato sulla piattaforma BID',
+  bank:'Istituto di riferimento',quickAccounts:'Coordinate del conto',
+  statement:'Estratto conto interno',recent:'Ultimi movimenti registrati',
+  date:'Data',operation:'Operazione',description:'Descrizione',amount:'Importo',
+  accountInfo:'INFORMAZIONI BANCARIE',accountSubtitle:'Coordinate registrate per il tuo conto',
+  mainAccount:'Conto principale',activity:'ATTIVITÀ DEL CONTO',
+  historySubtitle:'Movimenti effettivamente registrati nel database BID',
+  tracking:'MONITORAGGIO OPERAZIONI',transferSubtitle:'Bonifici associati al tuo conto',
+  info:'INFORMAZIONI DEL CONTO',alerts:'Notifiche',
+  documentsTitle:'I TUOI DOCUMENTI',documentsSubtitle:'Documenti interni disponibili nel tuo spazio',
+  download:'Scarica',personal:'I TUOI DATI',
+  profileSubtitle:'Informazioni personali registrate nel tuo fascicolo BID',
+  notice:'Informazione importante: questo spazio è una presentazione indipendente della piattaforma BID. Non è ufficiale né affiliato alla banca indicata. I dati sono registrazioni interne BID. Questo portale non esegue depositi, pagamenti o bonifici bancari reali.',
+  noMovements:'Nessun movimento registrato.',
+  noTransfers:'Nessun bonifico associato a questo conto.',
+  noNotifications:'Nessuna notifica registrata.',
+  internalReference:'Riferimento interno: '
+ },
+ en:{
+  logout:'Log out',loginTitle:'Sign in to your account',
+  loginIntro:'Use the credentials provided by the BID platform administration.',
+  username:'Username',password:'Password',loginButton:'Sign in',
+  menu:'MAIN MENU',home:'Home',accounts:'My accounts',
+  history:'History',transfers:'Transfers',notifications:'Notifications',
+  documents:'Documents',profile:'Profile',welcome:'Welcome',
+  overview:'Account overview',balance:'Balance recorded on the BID platform',
+  bank:'Referenced institution',quickAccounts:'Account details',
+  statement:'Internal statement',recent:'Recent recorded transactions',
+  date:'Date',operation:'Transaction',description:'Description',amount:'Amount',
+  accountInfo:'BANKING INFORMATION',accountSubtitle:'Details recorded for your account',
+  mainAccount:'Main account',activity:'ACCOUNT ACTIVITY',
+  historySubtitle:'Movements actually recorded in the BID database',
+  tracking:'TRANSACTION TRACKING',transferSubtitle:'Transfers associated with your account',
+  info:'ACCOUNT INFORMATION',alerts:'Notifications',
+  documentsTitle:'YOUR DOCUMENTS',documentsSubtitle:'Internal documents available in your account',
+  download:'Download',personal:'YOUR INFORMATION',
+  profileSubtitle:'Personal information recorded in your BID file',
+  notice:'Important information: this is an independent presentation of the BID platform. It is not official and is not affiliated with the referenced bank. Data consists of internal BID records. No real bank deposits, payments or transfers are performed through this portal.',
+  noMovements:'No transactions recorded.',
+  noTransfers:'No transfers associated with this account.',
+  noNotifications:'No notifications recorded.',
+  internalReference:'Internal reference: '
+ }
+};
+
+function applyLanguage(lang){
+ if(!languageTexts[lang])return;
+ currentLanguage=lang;
+ const t=languageTexts[lang];
+ document.documentElement.lang=lang;
+ $('languageSelect').value=lang;
+ const set=(id,value)=>{if($(id))$(id).textContent=value;};
+ set('logout',t.logout);
+ const login=$('login');
+ if(login){
+  const h=login.querySelector('h1');if(h)h.textContent=t.loginTitle;
+  const intro=login.querySelector('.small-note');if(intro)intro.textContent=t.loginIntro;
+  const labels=login.querySelectorAll('label');
+  if(labels[0])labels[0].textContent=t.username;
+  if(labels[1])labels[1].textContent=t.password;
+  const submit=login.querySelector('button[type="submit"]');if(submit)submit.textContent=t.loginButton;
+ }
+ set('welcome',t.welcome+(accountData?.account?.holder?', '+accountData.account.holder:''));
+ const bankMenus={
+  ubs:{
+   de:['Übersicht','Konten & Karten','Aktivität','Zahlungen','Mitteilungen','Dokumente','Profil'],
+   fr:['Accueil','Comptes et cartes','Activité','Paiements','Notifications','Documents','Profil'],
+   it:['Panoramica','Conti e carte','Attività','Pagamenti','Notifiche','Documenti','Profilo'],
+   en:['Overview','Accounts & cards','Activity','Payments','Notifications','Documents','Profile']
+  },
+  zkb:{
+   de:['Home','Vermögen','Aktivität','Zahlungen','Mitteilungen','Dokumente','Mehr'],
+   fr:['Accueil','Patrimoine','Activité','Paiements','Communications','Documents','Plus'],
+   it:['Home','Patrimonio','Attività','Pagamenti','Comunicazioni','Documenti','Altro'],
+   en:['Home','Assets','Activity','Payments','Messages','Documents','More']
+  }
+ };
+ const bankMenu=document.body.classList.contains('theme-ubs')
+  ?bankMenus.ubs
+  :document.body.classList.contains('theme-zkb')?bankMenus.zkb:null;
+ const navKeys=['home','accounts','history','transfers','notifications','documents','profile'];
+ document.querySelectorAll('#navigation button').forEach((b,i)=>{
+  const icon=b.querySelector('.ico');
+  b.textContent='';
+  if(icon)b.appendChild(icon);
+  b.append(' '+(bankMenu?bankMenu[lang][i]:t[navKeys[i]]));
+ });
+ const labels={
+  'homeBank':accountData?.account?.bank_name||'',
+  'balanceReference':t.internalReference+(accountData?.account?.reference||'')
+ };
+ Object.entries(labels).forEach(([id,v])=>set(id,v));
+ set('downloadStatement',t.download);
+ const navLabel=document.querySelector('.nav-label');if(navLabel)navLabel.textContent=t.menu;
+ const notice=document.querySelector('.notice');if(notice)notice.textContent=t.notice;
+ const headings={
+  'page-home .page-heading p':t.overview,
+  '.balance-card .card-label':t.balance,
+  '#page-home .grid .card .card-label':t.bank,
+  '#page-home .quick button:nth-child(1)':t.quickAccounts,
+  '#page-home .quick button:nth-child(4)':t.statement,
+  '#page-home .panel-head h2':t.recent,
+  '#page-accounts .eyebrow':t.accountInfo,
+  '#page-accounts .page-heading p':t.accountSubtitle,
+  '#page-accounts .card-title':t.mainAccount,
+  '#page-history .eyebrow':t.activity,
+  '#page-history .page-heading p':t.historySubtitle,
+  '#page-transfers .eyebrow':t.tracking,
+  '#page-transfers .page-heading p':t.transferSubtitle,
+  '#page-notifications .eyebrow':t.info,
+  '#page-documents .eyebrow':t.documentsTitle,
+  '#page-documents .page-heading p':t.documentsSubtitle,
+  '#page-profile .eyebrow':t.personal,
+  '#page-profile .page-heading p':t.profileSubtitle
+ };
+ Object.entries(headings).forEach(([selector,value])=>{
+  const el=document.querySelector(selector);if(el)el.textContent=value;
+ });
+
+ const swissHomeTexts={
+  ubs:{
+   de:{eyebrow:'FINANZÜBERSICHT',overview:'Ihre Konten und Finanzen',balance:'Kontostand · Interner BID-Datensatz',bank:'Hinterlegte Bankverbindung',quick:['Konten anzeigen','Transaktionen','Zahlungen','Kontoauszug'],recent:'Letzte Kontobewegungen',all:'Alle anzeigen'},
+   fr:{eyebrow:'APERÇU FINANCIER',overview:'Vos comptes et vos finances',balance:'Solde · Enregistrement interne BID',bank:'Coordonnées bancaires enregistrées',quick:['Voir les comptes','Transactions','Paiements','Relevé de compte'],recent:'Derniers mouvements du compte',all:'Tout afficher'},
+   it:{eyebrow:'PANORAMICA FINANZIARIA',overview:'I tuoi conti e le tue finanze',balance:'Saldo · Registrazione interna BID',bank:'Coordinate bancarie registrate',quick:['Visualizza conti','Transazioni','Pagamenti','Estratto conto'],recent:'Ultimi movimenti del conto',all:'Mostra tutto'},
+   en:{eyebrow:'FINANCIAL OVERVIEW',overview:'Your accounts and finances',balance:'Balance · Internal BID record',bank:'Registered banking details',quick:['View accounts','Transactions','Payments','Account statement'],recent:'Recent account activity',all:'View all'}
+  },
+  zkb:{
+   de:{eyebrow:'KONTOÜBERSICHT',overview:'Ihre finanzielle Übersicht',balance:'Kontostand · Interner BID-Datensatz',bank:'Hinterlegte Bankverbindung',quick:['Vermögen ansehen','Kontobewegungen','Zahlungsübersicht','Dokumente ansehen'],recent:'Neueste Kontobewegungen',all:'Alle anzeigen'},
+   fr:{eyebrow:'APERÇU DU COMPTE',overview:'Votre situation financière',balance:'Solde · Enregistrement interne BID',bank:'Établissement bancaire enregistré',quick:['Voir le patrimoine','Mouvements du compte','Suivi des paiements','Voir les documents'],recent:'Derniers mouvements du compte',all:'Tout afficher'},
+   it:{eyebrow:'PANORAMICA DEL CONTO',overview:'La tua situazione finanziaria',balance:'Saldo · Registrazione interna BID',bank:'Istituto bancario registrato',quick:['Visualizza patrimonio','Movimenti del conto','Riepilogo pagamenti','Visualizza documenti'],recent:'Ultimi movimenti del conto',all:'Mostra tutto'},
+   en:{eyebrow:'ACCOUNT OVERVIEW',overview:'Your financial overview',balance:'Balance · Internal BID record',bank:'Registered banking institution',quick:['View assets','Account activity','Payment overview','View documents'],recent:'Recent account activity',all:'View all'}
+  }
+ };
+ const swissBank=document.body.classList.contains('theme-ubs')?'ubs':
+  document.body.classList.contains('theme-zkb')?'zkb':null;
+ if(swissBank){
+  const h=swissHomeTexts[swissBank][lang];
+  const eyebrow=document.querySelector('#page-home .eyebrow');
+  const heading=document.querySelector('#page-home .page-heading p');
+  const labels=document.querySelectorAll('#page-home .grid .card-label');
+  if(eyebrow)eyebrow.textContent=h.eyebrow;
+  if(heading)heading.textContent=h.overview;
+  if(labels[0])labels[0].textContent=h.balance;
+  if(labels[1])labels[1].textContent=h.bank;
+  document.querySelectorAll('#page-home .quick button').forEach((button,i)=>{
+   const icon=button.querySelector('span');
+   button.textContent='';
+   if(icon)button.appendChild(icon);
+   button.append(' '+h.quick[i]);
+  });
+  const recent=document.querySelector('#page-home .panel-head h2');
+  const all=document.querySelector('#page-home .panel-head .link-button');
+  if(recent)recent.textContent=h.recent;
+  if(all)all.textContent=h.all+' →';
+ }
+
+ const swissPages={
+  ubs:{
+   de:[
+    ['KONTEN & KARTEN','Konten und Karten','Hinterlegte Kontoinformationen · Kartenfunktionen nicht aktiviert'],
+    ['AKTIVITÄT','Kontoaktivität','Übersicht der intern erfassten Kontobewegungen'],
+    ['ZAHLUNGEN','Zahlungsübersicht','Anzeige der im BID-System erfassten Überweisungen'],
+    ['MITTEILUNGEN','Benachrichtigungen','Informationen zu den gespeicherten Kontobewegungen'],
+    ['DOKUMENTE','Dokumente','Interne Dokumente und Kontoauszüge'],
+    ['PROFIL','Persönliches Profil','Ihre im BID-Datensatz gespeicherten Angaben']
+   ],
+   fr:[
+    ['COMPTES ET CARTES','Comptes et cartes','Coordonnées du compte · Fonctions de carte non activées'],
+    ['ACTIVITÉ','Activité du compte','Vue des mouvements enregistrés dans le système BID'],
+    ['PAIEMENTS','Suivi des paiements','Consultation des virements enregistrés dans BID'],
+    ['NOTIFICATIONS','Notifications','Informations relatives aux mouvements enregistrés'],
+    ['DOCUMENTS','Documents','Documents internes et relevés de compte'],
+    ['PROFIL','Profil personnel','Informations enregistrées dans votre dossier BID']
+   ],
+   it:[
+    ['CONTI E CARTE','Conti e carte','Coordinate del conto · Funzioni delle carte non attivate'],
+    ['ATTIVITÀ','Attività del conto','Movimenti registrati nel sistema BID'],
+    ['PAGAMENTI','Riepilogo pagamenti','Consultazione dei bonifici registrati in BID'],
+    ['NOTIFICHE','Notifiche','Informazioni sui movimenti registrati'],
+    ['DOCUMENTI','Documenti','Documenti interni ed estratti conto'],
+    ['PROFILO','Profilo personale','Informazioni registrate nel fascicolo BID']
+   ],
+   en:[
+    ['ACCOUNTS & CARDS','Accounts and cards','Recorded account details · Card functions are not enabled'],
+    ['ACTIVITY','Account activity','Movements recorded in the BID system'],
+    ['PAYMENTS','Payment overview','View of transfers recorded in BID'],
+    ['NOTIFICATIONS','Notifications','Information about recorded account activity'],
+    ['DOCUMENTS','Documents','Internal documents and account statements'],
+    ['PROFILE','Personal profile','Information recorded in your BID file']
+   ]
+  },
+  zkb:{
+   de:[
+    ['VERMÖGEN','Vermögensübersicht','Hinterlegte Kontoinformationen · Keine Anlagewerte verfügbar'],
+    ['AKTIVITÄT','Kontobewegungen','Übersicht der intern erfassten Kontobewegungen'],
+    ['ZAHLUNGEN','Zahlungsübersicht','Anzeige der im BID-System erfassten Überweisungen'],
+    ['MITTEILUNGEN','Mitteilungen','Informationen und Meldungen zu Ihrem BID-Datensatz'],
+    ['DOKUMENTE','Dokumente','Interne Dokumente und Kontoauszüge'],
+    ['MEHR','Persönliche Informationen','Ihre im BID-Datensatz gespeicherten Angaben']
+   ],
+   fr:[
+    ['PATRIMOINE','Aperçu du patrimoine','Informations du compte enregistrées · Aucun portefeuille de placement disponible'],
+    ['ACTIVITÉ','Mouvements du compte','Vue des mouvements enregistrés dans le système BID'],
+    ['PAIEMENTS','Suivi des paiements','Consultation des virements enregistrés dans BID'],
+    ['COMMUNICATIONS','Communications','Informations et alertes liées à votre dossier BID'],
+    ['DOCUMENTS','Documents','Documents internes et relevés de compte'],
+    ['PLUS','Informations personnelles','Informations enregistrées dans votre dossier BID']
+   ],
+   it:[
+    ['PATRIMONIO','Panoramica del patrimonio','Informazioni del conto registrate · Nessun portafoglio investimenti disponibile'],
+    ['ATTIVITÀ','Movimenti del conto','Movimenti registrati nel sistema BID'],
+    ['PAGAMENTI','Riepilogo pagamenti','Consultazione dei bonifici registrati in BID'],
+    ['COMUNICAZIONI','Comunicazioni','Informazioni e avvisi relativi al fascicolo BID'],
+    ['DOCUMENTI','Documenti','Documenti interni ed estratti conto'],
+    ['ALTRO','Informazioni personali','Informazioni registrate nel fascicolo BID']
+   ],
+   en:[
+    ['ASSETS','Asset overview','Recorded account information · No investment portfolio available'],
+    ['ACTIVITY','Account activity','Movements recorded in the BID system'],
+    ['PAYMENTS','Payment overview','View of transfers recorded in BID'],
+    ['MESSAGES','Messages','Information and alerts related to your BID record'],
+    ['DOCUMENTS','Documents','Internal documents and account statements'],
+    ['MORE','Personal information','Information recorded in your BID file']
+   ]
+  }
+ };
+
+ if(swissBank){
+  const pages=swissPages[swissBank][lang];
+  const ids=['accounts','history','transfers','notifications','documents','profile'];
+  ids.forEach((id,i)=>{
+   const page=document.querySelector('#page-'+id);
+   if(!page)return;
+   const eyebrow=page.querySelector('.page-heading .eyebrow');
+   const title=page.querySelector('.page-heading h1');
+   const subtitle=page.querySelector('.page-heading p');
+   if(eyebrow)eyebrow.textContent=pages[i][0];
+   if(title)title.textContent=pages[i][1];
+   if(subtitle)subtitle.textContent=pages[i][2];
+  });
+
+  const icons=swissBank==='ubs'
+   ?['⌂','▣','↕','⇄','♧','▤','◎']
+   :['⌂','◫','↕','↗','▤','▧','•••'];
+  document.querySelectorAll('#navigation .ico').forEach((icon,i)=>{
+   if(icons[i])icon.textContent=icons[i];
+  });
+ }
+}
+function chooseInitialLanguage(country){
+ const saved=localStorage.getItem('bid-independent-language-'+slug);
+ if(saved&&languageTexts[saved])return saved;
+ const c=String(country||'').toLowerCase();
+ if(c.includes('suisse')||c.includes('switzerland')||c.includes('schweiz'))return 'de';
+ if(c.includes('maroc')||c.includes('france'))return 'fr';
+ if(c.includes('ital'))return 'it';
+ return 'en';
+}
+
+
 async function request(url,options={}){
- const response=await fetch(url,{credentials:'same-origin',headers:{'Content-Type':'application/json'},...options});
+ const response=await fetch(url,{
+  credentials:'same-origin',
+  headers:{'Content-Type':'application/json',...(options.headers||{})},
+  ...options
+ });
  const data=await response.json().catch(()=>({}));
  if(!response.ok)throw new Error(data.error||'Une erreur est survenue.');
  return data;
 }
-function showError(message){$('error').textContent=message;}
-async function loadAccount(){
- const data=await request('/api/independent-account/me');
- const a=data.account;
- $('holder').textContent='Titulaire : '+a.holder;
- $('reference').textContent='Référence : '+a.reference+' · '+a.bank_name+' · '+a.country;
- $('balance').textContent=money(a.balance_cents,a.currency);
- $('movements').replaceChildren();
- for(const m of data.movements){
-  const tr=document.createElement('tr');
-  [new Date(m.created_at).toLocaleString('fr-FR'),m.kind,m.description,money(m.amount_cents,a.currency),money(m.balance_after_cents,a.currency)].forEach(value=>{
-   const td=document.createElement('td');td.textContent=value;tr.appendChild(td);
-  });
-  $('movements').appendChild(tr);
- }
- $('login').style.display='none';$('dashboard').style.display='block';
+
+function text(id,value){
+ $(id).textContent=value==null||value===''?'Non renseigné':String(value);
 }
-(async()=>{
- try{
-  const bank=await request('/api/independent-bank/'+encodeURIComponent(slug));
-  $('bankName').textContent=bank.bank_name;
-  $('country').textContent=bank.country;
-  try{await loadAccount();}catch(e){}
- }catch(e){
-  $('bankName').textContent='Page indisponible';
-  $('login').innerHTML='<p>Cette page bancaire  est introuvable ou inactive.</p>';
+function money(cents,currency){
+ const locale={de:'de-CH',fr:'fr-CH',it:'it-CH',en:'en-CH'}[currentLanguage]||'fr-CH';
+ try{return new Intl.NumberFormat(locale,{style:'currency',currency}).format((Number(cents)||0)/100);}
+ catch{return ((Number(cents)||0)/100).toFixed(2)+' '+currency;}
+}
+function date(value){
+ if(!value)return '—';
+ const d=new Date(value);
+ const locale={de:'de-CH',fr:'fr-CH',it:'it-CH',en:'en-CH'}[currentLanguage]||'fr-CH';
+ return Number.isNaN(d.getTime())?String(value):d.toLocaleString(locale);
+}
+function cell(row,value,className){
+ const td=document.createElement('td');
+ td.textContent=value==null?'—':String(value);
+ if(className)td.className=className;
+ row.appendChild(td);
+ return td;
+}
+const dynamicTexts={
+ de:{
+  opening:'Eröffnung',credit:'Gutschrift',debit:'Belastung',
+  noMovements:'Keine Kontobewegungen vorhanden.',
+  noTransfers:'Keine Überweisungen für dieses Konto vorhanden.',
+  noNotifications:'Keine Benachrichtigungen vorhanden.',
+  notProvided:'Nicht angegeben',holder:'Kontoinhaber',reference:'Interne Referenz',
+  bank:'Hinterlegte Bank',country:'Land',currency:'Währung',balance:'Erfasster Kontostand',
+  opened:'Eröffnungsdatum',status:'Kontostatus',bankAddress:'Bankadresse',
+  iban:'Hinterlegte IBAN',bic:'Hinterlegter BIC / SWIFT',rib:'Hinterlegte RIB',
+  accountNumber:'Kontonummer',bankCode:'Bankcode',branchCode:'Filialcode',
+  ribKey:'RIB-Schlüssel',transit:'Banktransit',institution:'Institutionsnummer',
+  fullName:'Vollständiger Name',email:'E-Mail-Adresse',phone:'Telefon',
+  address:'Adresse',accountCountry:'Kontoland',accountReference:'Kontoreferenz',
+  welcome:'Willkommen, ',balanceReference:'Interne Referenz: '
+ },
+ fr:{
+  opening:'Ouverture',credit:'Crédit',debit:'Débit',
+  noMovements:'Aucun mouvement enregistré.',
+  noTransfers:'Aucun virement associé à ce compte.',
+  noNotifications:'Aucune notification enregistrée.',
+  notProvided:'Non renseigné',holder:'Titulaire',reference:'Référence interne',
+  bank:'Banque référencée',country:'Pays',currency:'Devise',balance:'Solde enregistré',
+  opened:'Date d’ouverture',status:'Statut du compte',bankAddress:'Adresse de la banque',
+  iban:'IBAN déclaré',bic:'BIC / SWIFT déclaré',rib:'RIB déclaré',
+  accountNumber:'Numéro de compte',bankCode:'Code banque',branchCode:'Code agence',
+  ribKey:'Clé RIB',transit:'Transit bancaire',institution:'Institution bancaire',
+  fullName:'Nom complet',email:'Adresse e-mail',phone:'Téléphone',
+  address:'Adresse',accountCountry:'Pays du compte',accountReference:'Référence du compte',
+  welcome:'Bienvenue, ',balanceReference:'Référence interne : '
+ },
+ it:{
+  opening:'Apertura',credit:'Accredito',debit:'Addebito',
+  noMovements:'Nessun movimento registrato.',
+  noTransfers:'Nessun bonifico associato a questo conto.',
+  noNotifications:'Nessuna notifica registrata.',
+  notProvided:'Non indicato',holder:'Intestatario',reference:'Riferimento interno',
+  bank:'Banca indicata',country:'Paese',currency:'Valuta',balance:'Saldo registrato',
+  opened:'Data di apertura',status:'Stato del conto',bankAddress:'Indirizzo della banca',
+  iban:'IBAN dichiarato',bic:'BIC / SWIFT dichiarato',rib:'RIB dichiarato',
+  accountNumber:'Numero di conto',bankCode:'Codice banca',branchCode:'Codice filiale',
+  ribKey:'Chiave RIB',transit:'Transito bancario',institution:'Numero istituto',
+  fullName:'Nome completo',email:'Indirizzo e-mail',phone:'Telefono',
+  address:'Indirizzo',accountCountry:'Paese del conto',accountReference:'Riferimento del conto',
+  welcome:'Benvenuto, ',balanceReference:'Riferimento interno: '
+ },
+ en:{
+  opening:'Opening',credit:'Credit',debit:'Debit',
+  noMovements:'No transactions recorded.',
+  noTransfers:'No transfers associated with this account.',
+  noNotifications:'No notifications recorded.',
+  notProvided:'Not provided',holder:'Account holder',reference:'Internal reference',
+  bank:'Registered bank',country:'Country',currency:'Currency',balance:'Recorded balance',
+  opened:'Opening date',status:'Account status',bankAddress:'Bank address',
+  iban:'Declared IBAN',bic:'Declared BIC / SWIFT',rib:'Declared RIB',
+  accountNumber:'Account number',bankCode:'Bank code',branchCode:'Branch code',
+  ribKey:'RIB key',transit:'Bank transit',institution:'Institution number',
+  fullName:'Full name',email:'Email address',phone:'Phone',
+  address:'Address',accountCountry:'Account country',accountReference:'Account reference',
+  welcome:'Welcome, ',balanceReference:'Internal reference: '
  }
-})();
+};
+function dt(key){
+ const lang=languageTexts[currentLanguage]?currentLanguage:'fr';
+ return dynamicTexts[lang][key]||dynamicTexts.fr[key]||key;
+}
+function emptyRow(tbody,columns,message){
+ tbody.replaceChildren();
+ const tr=document.createElement('tr');
+ const td=document.createElement('td');
+ td.colSpan=columns;td.className='empty';td.textContent=message;
+ tr.appendChild(td);tbody.appendChild(tr);
+}
+function detail(container,label,value){
+ const div=document.createElement('div');div.className='detail';
+ const span=document.createElement('span');span.textContent=label;
+ const strong=document.createElement('strong');strong.textContent=value||dt('notProvided');
+ div.append(span,strong);container.appendChild(div);
+}
+function renderMovements(){
+ const movements=accountData.movements||[];
+ const recent=$('recentMovements'),all=$('allMovements');
+ recent.replaceChildren();all.replaceChildren();
+ if(!movements.length){
+  emptyRow(recent,4,dt('noMovements'));
+  emptyRow(all,5,dt('noMovements'));
+  return;
+ }
+ movements.forEach((m,index)=>{
+  const label=m.kind==='opening'?dt('opening'):m.kind==='credit'?dt('credit'):dt('debit');
+  const sign=m.kind==='debit'?'-':'+';
+  const cls=m.kind==='debit'?'amount-debit':'amount-credit';
+  if(index<5){
+   const tr=document.createElement('tr');
+   cell(tr,date(m.created_at));cell(tr,label);cell(tr,m.description);
+   cell(tr,sign+money(m.amount_cents,accountData.account.currency),cls);
+   recent.appendChild(tr);
+  }
+  const tr=document.createElement('tr');
+  cell(tr,date(m.created_at));cell(tr,label);cell(tr,m.description);
+  cell(tr,sign+money(m.amount_cents,accountData.account.currency),cls);
+  cell(tr,money(m.balance_after_cents,accountData.account.currency));
+  all.appendChild(tr);
+ });
+}
+function renderAccount(){
+ const a=accountData.account;
+
+ text('welcome',dt('welcome')+a.holder);
+ text('miniHolder',a.holder);
+ text('miniReference',a.reference);
+ text('avatar',(a.holder||'B').trim().charAt(0).toUpperCase());
+ text('balance',money(a.balance_cents,a.currency));
+ text('balanceReference',dt('balanceReference')+a.reference);
+ text('bankCard',a.bank_name);
+ text('countryCard',a.country);
+ text('homeBank',a.bank_name);
+ const fields=[
+  [dt('holder'),a.holder],[dt('reference'),a.reference],
+  [dt('bank'),a.bank_name],[dt('country'),a.country],
+  [dt('currency'),a.currency],[dt('balance'),money(a.balance_cents,a.currency)],
+  [dt('opened'),date(a.opened_at)],[dt('status'),a.status],
+  [dt('bankAddress'),a.bank_address],
+  [dt('iban'),a.bank_account_iban||a.iban],
+  [dt('bic'),a.bank_account_bic||a.swift],
+  [dt('rib'),a.bank_account_rib||a.rib],
+  [dt('accountNumber'),a.bank_account_number],
+  [dt('bankCode'),a.bank_bank_code],[dt('branchCode'),a.bank_branch_code],
+  [dt('ribKey'),a.bank_rib_key],[dt('transit'),a.bank_transit_number],
+  [dt('institution'),a.bank_institution_number]
+ ];
+ $('accountDetails').replaceChildren();
+ fields.forEach(([label,value])=>detail($('accountDetails'),label,value==null?'':String(value)));
+ $('profileDetails').replaceChildren();
+ [
+  [dt('fullName'),a.holder],[dt('email'),a.holder_email],
+  [dt('phone'),a.holder_phone],[dt('address'),a.holder_address],
+  [dt('accountCountry'),a.country],[dt('bank'),a.bank_name],
+  [dt('accountReference'),a.reference]
+ ].forEach(([label,value])=>detail($('profileDetails'),label,value));
+ renderMovements();
+}
+function renderTransfers(){
+ const tbody=$('allTransfers');tbody.replaceChildren();
+ const transfers=portalData.transfers||[];
+ if(!transfers.length){emptyRow(tbody,5,dt('noTransfers'));return;}
+ transfers.forEach(t=>{
+  const tr=document.createElement('tr');
+  cell(tr,'#'+t.id);
+  cell(tr,t.beneficiary_name+' · '+(t.beneficiary_country||''));
+  cell(tr,date(t.created_at));
+  cell(tr,money(t.amount_cents,t.currency));
+  const td=cell(tr,t.status_label||t.status);
+  const badge=document.createElement('span');badge.className='status';
+  badge.textContent=t.status_label||t.status;
+  td.replaceChildren(badge);tbody.appendChild(tr);
+ });
+}
+function renderNotifications(){
+ const list=$('notificationList');list.replaceChildren();
+ const items=portalData.notifications||[];
+ if(!items.length){const p=document.createElement('div');p.className='empty';p.textContent=dt('noNotifications');list.appendChild(p);return;}
+ items.forEach(n=>{
+  const row=document.createElement('div');row.className='notification';
+  const icon=document.createElement('div');icon.className='notif-icon';icon.textContent=n.type==='transfer'?'⇄':'↕';
+  const body=document.createElement('div');
+  const strong=document.createElement('strong');strong.textContent=n.title;
+  const message=document.createElement('small');message.textContent=n.message+' · '+date(n.date);
+  body.append(strong,message);row.append(icon,body);list.appendChild(row);
+ });
+}
+function setTheme(bankName){
+ const name=String(bankName||'').toLowerCase();
+ let theme='theme-generic',mark='B';
+ if(name.includes('dubai islamic')||name.includes('(dib)')||name==='dib'||name.includes('dubai islamic bank')){
+  theme='theme-dib';mark='D';
+ }else if(name.includes('ubs')){
+  theme='theme-ubs';mark='U';
+ }else if(name.includes('zkb')||name.includes('kantonalbank')||name.includes('zürcher')||name.includes('zurcher')){
+  theme='theme-zkb';mark='Z';
+ }else if(name.includes('attijari')){
+  theme='theme-attijari';mark='A';
+ }
+ document.body.classList.remove('theme-dib','theme-ubs','theme-zkb','theme-attijari','theme-generic');
+ document.body.classList.add(theme);
+ text('brandName',bankName||'Espace bancaire');
+ text('topBank',bankName||'');
+ text('brandMark',mark);
+}
+async function loadAccount(){
+ accountData=await request('/api/independent-account/me');
+ portalData=await request('/api/independent-account/portal');
+ renderAccount();renderTransfers();renderNotifications();
+ applyLanguage(currentLanguage);
+ $('login').style.display='none';
+ $('dashboard').style.display='block';
+}
+function showPage(name){
+ document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+name));
+ document.querySelectorAll('#navigation button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
+ window.scrollTo({top:0,behavior:'smooth'});
+}
+document.querySelectorAll('#navigation button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
+document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.go)));
+
 $('loginForm').addEventListener('submit',async event=>{
- event.preventDefault();showError('');
+ event.preventDefault();text('error','');
  try{
   await request('/api/independent-bank/'+encodeURIComponent(slug)+'/login',{
    method:'POST',body:JSON.stringify({username:$('username').value,password:$('password').value})
   });
   $('password').value='';
   await loadAccount();
- }catch(e){showError('Identifiant ou mot de passe incorrect, ou compte indisponible.');}
+ }catch(e){text('error','Identifiant ou mot de passe incorrect, ou compte indisponible.');}
+});
+$('languageSelect').addEventListener('change',event=>{
+ localStorage.setItem('bid-independent-language-'+slug,event.target.value);
+ applyLanguage(event.target.value);
+ if(accountData){renderAccount();renderTransfers();renderNotifications();applyLanguage(event.target.value);}
 });
 $('logout').addEventListener('click',async()=>{
  try{await request('/api/independent-account/logout',{method:'POST',body:'{}'});}
- finally{$('dashboard').style.display='none';$('login').style.display='block';$('loginForm').reset();}
+ finally{
+  $('dashboard').style.display='none';$('login').style.display='block';
+  $('loginForm').reset();
+ }
 });
+$('downloadStatement').addEventListener('click',()=>{
+ const link=document.createElement('a');
+ link.href='/api/independent-account/statement.pdf';
+ link.download='releve-interne.pdf';
+ document.body.appendChild(link);link.click();link.remove();
+});
+(async()=>{
+ try{
+  const bank=await request('/api/independent-bank/'+encodeURIComponent(slug));
+  setTheme(bank.bank_name);
+  applyLanguage(chooseInitialLanguage(bank.country));
+  try{await loadAccount();}
+  catch(e){$('login').style.display='block';}
+ }catch(e){
+  text('brandName','Page indisponible');
+  $('login').innerHTML='<p>Cette page bancaire est introuvable ou inactive.</p>';
+ }
+})();
 </script>
 </body>
 </html>
