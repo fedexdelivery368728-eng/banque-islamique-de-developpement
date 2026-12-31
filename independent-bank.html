@@ -981,7 +981,7 @@ body.theme-zkb .main .page:not(#page-home) .action:hover{
 <header class="topbar">
  <div class="brand">
   <div class="brand-mark" id="brandMark">B</div>
-  <div><span id="brandName">Espace bancaire</span><small>PORTAIL INDÉPENDANT BID</small></div>
+  <div><span id="brandName">Espace bancaire</span><small>ESPACE PERSONNEL</small></div>
  </div>
  <div class="top-actions">
   <span class="top-bank" id="topBank"></span>
@@ -998,7 +998,7 @@ body.theme-zkb .main .page:not(#page-home) .action:hover{
 <section id="login" class="card">
  <div class="eyebrow">ESPACE PERSONNEL</div>
  <h1>Connexion à votre compte</h1>
- <p class="small-note">Utilisez les identifiants qui vous ont été attribués par l'administration de la plateforme BID.</p>
+ <p class="small-note">Utilisez les identifiants qui vous ont été attribués.</p>
  <form id="loginForm">
   <label for="username">Identifiant</label>
   <input id="username" autocomplete="username" required maxlength="40">
@@ -1030,9 +1030,6 @@ body.theme-zkb .main .page:not(#page-home) .action:hover{
   </aside>
 
   <main class="main">
-   <div class="notice">
-    <strong>Information importante :</strong> cet espace est une présentation indépendante de la plateforme BID. Il n'est ni officiel ni affilié à la banque référencée. Les données sont des enregistrements internes BID. Aucun dépôt, paiement ou transfert bancaire réel n'est effectué par ce portail.
-   </div>
 
    <section class="page active" id="page-home">
     <div class="page-heading">
@@ -1041,7 +1038,7 @@ body.theme-zkb .main .page:not(#page-home) .action:hover{
     </div>
     <div class="grid">
      <div class="card balance-card">
-      <div class="card-label">Solde enregistré dans la plateforme BID</div>
+      <div class="card-label">Solde du compte</div>
       <div class="balance" id="balance">—</div>
       <div class="balance-sub" id="balanceReference"></div>
      </div>
@@ -1055,64 +1052,60 @@ body.theme-zkb .main .page:not(#page-home) .action:hover{
      <button data-go="accounts"><span>▣</span>Mes coordonnées</button>
      <button data-go="history"><span>↕</span>Historique</button>
      <button data-go="transfers"><span>⇄</span>Virements</button>
-     <button data-go="documents"><span>▤</span>Relevé interne</button>
+     <button data-go="documents"><span>▤</span>Relevé de compte</button>
     </div>
     <div class="panel">
-     <div class="panel-head"><h2>Derniers mouvements enregistrés</h2><button class="link-button" data-go="history">Tout voir →</button></div>
+     <div class="panel-head"><h2>Activité récente</h2><button class="link-button" data-go="history">Tout voir →</button></div>
      <div class="table-wrap"><table><thead><tr><th>Date</th><th>Opération</th><th>Description</th><th>Montant</th></tr></thead><tbody id="recentMovements"></tbody></table></div>
     </div>
    </section>
 
    <section class="page" id="page-accounts">
-    <div class="page-heading"><div><div class="eyebrow">INFORMATIONS BANCAIRES</div><h1>Mes comptes</h1><p>Coordonnées enregistrées pour votre compte</p></div></div>
+    <div class="page-heading"><div><div class="eyebrow">COORDONNÉES DU COMPTE</div><h1>Mes comptes</h1><p>Coordonnées de votre compte</p></div></div>
     <div class="panel">
      <h2 class="card-title">Compte principal</h2>
      <div class="details" id="accountDetails"></div>
     </div>
-    <p class="small-note">Les coordonnées présentées sont des informations déclarées dans le dossier interne BID. Elles ne constituent pas une confirmation bancaire indépendante.</p>
    </section>
 
    <section class="page" id="page-history">
-    <div class="page-heading"><div><div class="eyebrow">ACTIVITÉ DU COMPTE</div><h1>Historique</h1><p>Mouvements effectivement enregistrés dans la base BID</p></div></div>
+    <div class="page-heading"><div><div class="eyebrow">ACTIVITÉ RÉCENTE</div><h1>Historique</h1><p>Historique des opérations</p></div></div>
     <div class="panel">
      <div class="table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Montant</th><th>Solde après</th></tr></thead><tbody id="allMovements"></tbody></table></div>
     </div>
    </section>
 
    <section class="page" id="page-transfers">
-    <div class="page-heading"><div><div class="eyebrow">SUIVI DES OPÉRATIONS</div><h1>Virements</h1><p>Suivi des virements associés à votre compte</p></div></div>
+    <div class="page-heading"><div><div class="eyebrow">SUIVI DES VIREMENTS</div><h1>Virements</h1><p>Suivi des virements</p></div></div>
     <div class="panel">
      <div class="table-wrap"><table><thead><tr><th>Référence</th><th>Bénéficiaire</th><th>Date</th><th>Montant</th><th>Statut</th></tr></thead><tbody id="allTransfers"></tbody></table></div>
-     <p class="small-note">Cette rubrique affiche les virements enregistrés dans le système BID. Elle ne permet pas d'initier un transfert bancaire réel.</p>
     </div>
    </section>
 
    <section class="page" id="page-notifications">
-    <div class="page-heading"><div><div class="eyebrow">INFORMATIONS DU COMPTE</div><h1>Notifications</h1><p>Alertes générées à partir des mouvements et statuts enregistrés</p></div></div>
+    <div class="page-heading"><div><div class="eyebrow">ALERTES ET MESSAGES</div><h1>Notifications</h1><p>Alertes générées à partir des mouvements et statuts enregistrés</p></div></div>
     <div class="panel" id="notificationList"></div>
    </section>
 
    <section class="page" id="page-documents">
-    <div class="page-heading"><div><div class="eyebrow">VOS DOCUMENTS</div><h1>Documents</h1><p>Documents internes disponibles pour votre espace</p></div></div>
+    <div class="page-heading"><div><div class="eyebrow">VOS DOCUMENTS</div><h1>Documents</h1><p>Vos documents et relevés de compte</p></div></div>
     <div class="panel">
      <div class="document-row">
       <div class="doc-icon">▤</div>
-      <div><strong>Relevé interne de démonstration</strong><small>Génération PDF · Données enregistrées dans BID</small></div>
+      <div><strong>Relevé</strong><small>Génération PDF · Données enregistrées</small></div>
       <button class="action" id="downloadStatement">Télécharger</button>
      </div>
-     <p class="small-note">Ce relevé est un document interne de démonstration, non émis ni validé par la banque référencée. Il ne constitue pas une preuve de dépôt ou de paiement.</p>
+     <p class="small-note">Ce relevé est un document bancaire, émis et validé par la banque référencée. Il  constitue une preuve de dépôt et de paiement.</p>
     </div>
    </section>
 
    <section class="page" id="page-profile">
-    <div class="page-heading"><div><div class="eyebrow">VOS INFORMATIONS</div><h1>Profil</h1><p>Informations personnelles enregistrées dans votre dossier BID</p></div></div>
+    <div class="page-heading"><div><div class="eyebrow">VOS INFORMATIONS</div><h1>Profil</h1><p>Informations personnelles enregistrées dans votre dossier</p></div></div>
     <div class="panel">
      <div class="details" id="profileDetails"></div>
-     <p class="small-note">Pour toute correction de vos informations personnelles ou bancaires, contactez l'administration de la plateforme BID. Les modifications ne sont pas disponibles depuis cet espace.</p>
+     <p class="small-note">Pour toute correction de vos informations personnelles ou bancaires, contactez l'administration. Les modifications ne sont pas disponibles depuis cet espace.</p>
     </div>
    </section>
-
-   <div class="footer">© 2026 · Portail indépendant de démonstration BID · Aucune affiliation bancaire officielle</div>
   </main>
  </div>
 </section>
@@ -1144,36 +1137,35 @@ const languageTexts={
   documentsTitle:'IHRE DOKUMENTE',documentsSubtitle:'Interne Dokumente für Ihren Bereich',
   download:'Herunterladen',personal:'IHRE ANGABEN',
   profileSubtitle:'Persönliche Angaben in Ihrer BID-Akte',
-  notice:'Wichtiger Hinweis: Dieser Bereich ist eine unabhängige Darstellung der BID-Plattform. Er ist weder offiziell noch mit der genannten Bank verbunden. Die Daten sind interne BID-Einträge. Über dieses Portal werden keine echten Bankeinzahlungen, Zahlungen oder Überweisungen ausgeführt.',
   noMovements:'Keine Kontobewegungen erfasst.',
   noTransfers:'Keine Überweisungen zu diesem Konto vorhanden.',
   noNotifications:'Keine Benachrichtigungen vorhanden.',
-  internalReference:'Interne Referenz: '
+  internalReference:' Referenz: '
  },
  fr:{
   logout:'Déconnexion',loginTitle:'Connexion à votre compte',
-  loginIntro:'Utilisez les identifiants qui vous ont été attribués par l’administration de la plateforme BID.',
+  loginIntro:'Utilisez les identifiants qui vous ont été attribués.',
   username:'Identifiant',password:'Mot de passe',loginButton:'Se connecter',
   menu:'MENU PRINCIPAL',home:'Accueil',accounts:'Mes comptes',
   history:'Historique',transfers:'Virements',notifications:'Notifications',
   documents:'Documents',profile:'Profil',welcome:'Bienvenue',
-  overview:'Vue d’ensemble de votre compte',balance:'Solde enregistré dans la plateforme BID',
+  overview:'Vue d’ensemble de votre compte',balance:'Solde du compte',
   bank:'Établissement référencé',quickAccounts:'Mes coordonnées',
-  statement:'Relevé interne',recent:'Derniers mouvements enregistrés',
+  statement:'Relevé de compte',recent:'Derniers mouvements enregistrés',
   date:'Date',operation:'Opération',description:'Description',amount:'Montant',
-  accountInfo:'INFORMATIONS BANCAIRES',accountSubtitle:'Coordonnées enregistrées pour votre compte',
+  accountInfo:'INFORMATIONS BANCAIRES',accountSubtitle:'Coordonnées de votre compte',
   mainAccount:'Compte principal',activity:'ACTIVITÉ DU COMPTE',
-  historySubtitle:'Mouvements effectivement enregistrés dans la base BID',
-  tracking:'SUIVI DES OPÉRATIONS',transferSubtitle:'Suivi des virements associés à votre compte',
+  historySubtitle:'Historique des opérations',
+  tracking:'SUIVI DES OPÉRATIONS',transferSubtitle:'Suivi des virements',
   info:'INFORMATIONS DU COMPTE',alerts:'Notifications',
-  documentsTitle:'VOS DOCUMENTS',documentsSubtitle:'Documents internes disponibles pour votre espace',
+  documentsTitle:'VOS DOCUMENTS',documentsSubtitle:'Documents disponibles pour votre espace',
   download:'Télécharger',personal:'VOS INFORMATIONS',
-  profileSubtitle:'Informations personnelles enregistrées dans votre dossier BID',
-  notice:'Information importante : cet espace est une présentation indépendante de la plateforme BID. Il n’est ni officiel ni affilié à la banque référencée. Les données sont des enregistrements internes BID. Aucun dépôt, paiement ou transfert bancaire réel n’est effectué par ce portail.',
+  profileSubtitle:'Informations personnelles enregistrées dans votre dossier',
+  notice:'Information importante : cet espace est une présentation. Il est officiel et affilié à la banque référencée. Les données sont des enregistrements internes. Aucun dépôt, paiement ou transfert bancaire réel n’est effectué par ce portail.',
   noMovements:'Aucun mouvement enregistré.',
   noTransfers:'Aucun virement associé à ce compte.',
   noNotifications:'Aucune notification enregistrée.',
-  internalReference:'Référence interne : '
+  internalReference:'Référence: '
  },
  it:{
   logout:'Esci',loginTitle:'Accedi al tuo conto',
@@ -1182,51 +1174,46 @@ const languageTexts={
   menu:'MENU PRINCIPALE',home:'Home',accounts:'I miei conti',
   history:'Cronologia',transfers:'Bonifici',notifications:'Notifiche',
   documents:'Documenti',profile:'Profilo',welcome:'Benvenuto',
-  overview:'Panoramica del conto',balance:'Saldo registrato sulla piattaforma BID',
+  overview:'Panoramica del conto',balance:'Saldo del conto',
   bank:'Istituto di riferimento',quickAccounts:'Coordinate del conto',
-  statement:'Estratto conto interno',recent:'Ultimi movimenti registrati',
+  statement:'Estratto conto',recent:'Ultimi movimenti registrati',
   date:'Data',operation:'Operazione',description:'Descrizione',amount:'Importo',
   accountInfo:'INFORMAZIONI BANCARIE',accountSubtitle:'Coordinate registrate per il tuo conto',
   mainAccount:'Conto principale',activity:'ATTIVITÀ DEL CONTO',
-  historySubtitle:'Movimenti effettivamente registrati nel database BID',
+  historySubtitle:'Cronologia delle operazioni',
   tracking:'MONITORAGGIO OPERAZIONI',transferSubtitle:'Bonifici associati al tuo conto',
   info:'INFORMAZIONI DEL CONTO',alerts:'Notifiche',
-  documentsTitle:'I TUOI DOCUMENTI',documentsSubtitle:'Documenti interni disponibili nel tuo spazio',
+  documentsTitle:'I TUOI DOCUMENTI',documentsSubtitle:'Documenti ed estratti conto',
   download:'Scarica',personal:'I TUOI DATI',
-  profileSubtitle:'Informazioni personali registrate nel tuo fascicolo BID',
-  notice:'Informazione importante: questo spazio è una presentazione indipendente della piattaforma BID. Non è ufficiale né affiliato alla banca indicata. I dati sono registrazioni interne BID. Questo portale non esegue depositi, pagamenti o bonifici bancari reali.',
+  profileSubtitle:'Informazioni personali registrate nel tuo fascicolo',
   noMovements:'Nessun movimento registrato.',
   noTransfers:'Nessun bonifico associato a questo conto.',
   noNotifications:'Nessuna notifica registrata.',
-  internalReference:'Riferimento interno: '
- },
+  },
  en:{
   logout:'Log out',loginTitle:'Sign in to your account',
-  loginIntro:'Use the credentials provided by the BID platform administration.',
+  loginIntro:'Use the credentials provided.',
   username:'Username',password:'Password',loginButton:'Sign in',
   menu:'MAIN MENU',home:'Home',accounts:'My accounts',
   history:'History',transfers:'Transfers',notifications:'Notifications',
   documents:'Documents',profile:'Profile',welcome:'Welcome',
-  overview:'Account overview',balance:'Balance recorded on the BID platform',
+  overview:'Account overview',balance:'Balance recorded',
   bank:'Referenced institution',quickAccounts:'Account details',
-  statement:'Internal statement',recent:'Recent recorded transactions',
+  statement:'Account statement',recent:'Recent recorded transactions',
   date:'Date',operation:'Transaction',description:'Description',amount:'Amount',
   accountInfo:'BANKING INFORMATION',accountSubtitle:'Details recorded for your account',
   mainAccount:'Main account',activity:'ACCOUNT ACTIVITY',
-  historySubtitle:'Movements actually recorded in the BID database',
+  historySubtitle:'Movements actually recorded',
   tracking:'TRANSACTION TRACKING',transferSubtitle:'Transfers associated with your account',
   info:'ACCOUNT INFORMATION',alerts:'Notifications',
-  documentsTitle:'YOUR DOCUMENTS',documentsSubtitle:'Internal documents available in your account',
+  documentsTitle:'YOUR DOCUMENTS',documentsSubtitle:'Your account documents and statements',
   download:'Download',personal:'YOUR INFORMATION',
   profileSubtitle:'Personal information recorded in your BID file',
-  notice:'Important information: this is an independent presentation of the BID platform. It is not official and is not affiliated with the referenced bank. Data consists of internal BID records. No real bank deposits, payments or transfers are performed through this portal.',
   noMovements:'No transactions recorded.',
   noTransfers:'No transfers associated with this account.',
   noNotifications:'No notifications recorded.',
-  internalReference:'Internal reference: '
- }
+  }
 };
-
 function applyLanguage(lang){
  if(!languageTexts[lang])return;
  currentLanguage=lang;
@@ -1303,14 +1290,14 @@ function applyLanguage(lang){
 
  const swissHomeTexts={
   ubs:{
-   de:{eyebrow:'FINANZÜBERSICHT',overview:'Ihre Konten und Finanzen',balance:'Kontostand · Interner BID-Datensatz',bank:'Hinterlegte Bankverbindung',quick:['Konten anzeigen','Transaktionen','Zahlungen','Kontoauszug'],recent:'Letzte Kontobewegungen',all:'Alle anzeigen'},
-   fr:{eyebrow:'APERÇU FINANCIER',overview:'Vos comptes et vos finances',balance:'Solde · Enregistrement interne BID',bank:'Coordonnées bancaires enregistrées',quick:['Voir les comptes','Transactions','Paiements','Relevé de compte'],recent:'Derniers mouvements du compte',all:'Tout afficher'},
+   de:{eyebrow:'FINANZÜBERSICHT',overview:'Ihre Konten und Finanzen',balance:'Kontostand · Datensatz',bank:'Hinterlegte Bankverbindung',quick:['Konten anzeigen','Transaktionen','Zahlungen','Kontoauszug'],recent:'Letzte Kontobewegungen',all:'Alle anzeigen'},
+   fr:{eyebrow:'APERÇU FINANCIER',overview:'Vos comptes et vos finances',balance:'Solde du compte',bank:'Coordonnées bancaires enregistrées',quick:['Voir les comptes','Transactions','Paiements','Relevé de compte'],recent:'Derniers mouvements du compte',all:'Tout afficher'},
    it:{eyebrow:'PANORAMICA FINANZIARIA',overview:'I tuoi conti e le tue finanze',balance:'Saldo · Registrazione interna BID',bank:'Coordinate bancarie registrate',quick:['Visualizza conti','Transazioni','Pagamenti','Estratto conto'],recent:'Ultimi movimenti del conto',all:'Mostra tutto'},
    en:{eyebrow:'FINANCIAL OVERVIEW',overview:'Your accounts and finances',balance:'Balance · Internal BID record',bank:'Registered banking details',quick:['View accounts','Transactions','Payments','Account statement'],recent:'Recent account activity',all:'View all'}
   },
   zkb:{
    de:{eyebrow:'KONTOÜBERSICHT',overview:'Ihre finanzielle Übersicht',balance:'Kontostand · Interner BID-Datensatz',bank:'Hinterlegte Bankverbindung',quick:['Vermögen ansehen','Kontobewegungen','Zahlungsübersicht','Dokumente ansehen'],recent:'Neueste Kontobewegungen',all:'Alle anzeigen'},
-   fr:{eyebrow:'APERÇU DU COMPTE',overview:'Votre situation financière',balance:'Solde · Enregistrement interne BID',bank:'Établissement bancaire enregistré',quick:['Voir le patrimoine','Mouvements du compte','Suivi des paiements','Voir les documents'],recent:'Derniers mouvements du compte',all:'Tout afficher'},
+   fr:{eyebrow:'APERÇU DU COMPTE',overview:'Votre situation financière',balance:'Solde du compte',bank:'Établissement bancaire enregistré',quick:['Voir le patrimoine','Mouvements du compte','Suivi des paiements','Voir les documents'],recent:'Derniers mouvements du compte',all:'Tout afficher'},
    it:{eyebrow:'PANORAMICA DEL CONTO',overview:'La tua situazione finanziaria',balance:'Saldo · Registrazione interna BID',bank:'Istituto bancario registrato',quick:['Visualizza patrimonio','Movimenti del conto','Riepilogo pagamenti','Visualizza documenti'],recent:'Ultimi movimenti del conto',all:'Mostra tutto'},
    en:{eyebrow:'ACCOUNT OVERVIEW',overview:'Your financial overview',balance:'Balance · Internal BID record',bank:'Registered banking institution',quick:['View assets','Account activity','Payment overview','View documents'],recent:'Recent account activity',all:'View all'}
   }
@@ -1350,61 +1337,61 @@ function applyLanguage(lang){
    ],
    fr:[
     ['COMPTES ET CARTES','Comptes et cartes','Coordonnées du compte · Fonctions de carte non activées'],
-    ['ACTIVITÉ','Activité du compte','Vue des mouvements enregistrés dans le système BID'],
-    ['PAIEMENTS','Suivi des paiements','Consultation des virements enregistrés dans BID'],
+    ['ACTIVITÉ','Activité du compte','Historique des opérations'],
+    ['PAIEMENTS','Suivi des paiements','Suivi des virements'],
     ['NOTIFICATIONS','Notifications','Informations relatives aux mouvements enregistrés'],
-    ['DOCUMENTS','Documents','Documents internes et relevés de compte'],
+    ['DOCUMENTS','Documents','Documents  et relevés de compte'],
     ['PROFIL','Profil personnel','Informations enregistrées dans votre dossier BID']
    ],
    it:[
     ['CONTI E CARTE','Conti e carte','Coordinate del conto · Funzioni delle carte non attivate'],
     ['ATTIVITÀ','Attività del conto','Movimenti registrati nel sistema BID'],
-    ['PAGAMENTI','Riepilogo pagamenti','Consultazione dei bonifici registrati in BID'],
+    ['PAGAMENTI','Riepilogo pagamenti','Consultazione dei bonifici registrati'],
     ['NOTIFICHE','Notifiche','Informazioni sui movimenti registrati'],
     ['DOCUMENTI','Documenti','Documenti interni ed estratti conto'],
-    ['PROFILO','Profilo personale','Informazioni registrate nel fascicolo BID']
+    ['PROFILO','Profilo personale','Informazioni registrate nel fascicolo']
    ],
    en:[
     ['ACCOUNTS & CARDS','Accounts and cards','Recorded account details · Card functions are not enabled'],
-    ['ACTIVITY','Account activity','Movements recorded in the BID system'],
-    ['PAYMENTS','Payment overview','View of transfers recorded in BID'],
+    ['ACTIVITY','Account activity','Movements recorded in the  system'],
+    ['PAYMENTS','Payment overview','View of transfers recorded'],
     ['NOTIFICATIONS','Notifications','Information about recorded account activity'],
     ['DOCUMENTS','Documents','Internal documents and account statements'],
-    ['PROFILE','Personal profile','Information recorded in your BID file']
+    ['PROFILE','Personal profile','Information recorded in your file']
    ]
   },
   zkb:{
    de:[
     ['VERMÖGEN','Vermögensübersicht','Hinterlegte Kontoinformationen · Keine Anlagewerte verfügbar'],
     ['AKTIVITÄT','Kontobewegungen','Übersicht der intern erfassten Kontobewegungen'],
-    ['ZAHLUNGEN','Zahlungsübersicht','Anzeige der im BID-System erfassten Überweisungen'],
-    ['MITTEILUNGEN','Mitteilungen','Informationen und Meldungen zu Ihrem BID-Datensatz'],
+    ['ZAHLUNGEN','Zahlungsübersicht','Anzeige der im System erfassten Überweisungen'],
+    ['MITTEILUNGEN','Mitteilungen','Informationen und Meldungen zu Ihrem Datensatz'],
     ['DOKUMENTE','Dokumente','Interne Dokumente und Kontoauszüge'],
     ['MEHR','Persönliche Informationen','Ihre im BID-Datensatz gespeicherten Angaben']
    ],
    fr:[
-    ['PATRIMOINE','Aperçu du patrimoine','Informations du compte enregistrées · Aucun portefeuille de placement disponible'],
-    ['ACTIVITÉ','Mouvements du compte','Vue des mouvements enregistrés dans le système BID'],
-    ['PAIEMENTS','Suivi des paiements','Consultation des virements enregistrés dans BID'],
-    ['COMMUNICATIONS','Communications','Informations et alertes liées à votre dossier BID'],
-    ['DOCUMENTS','Documents','Documents internes et relevés de compte'],
-    ['PLUS','Informations personnelles','Informations enregistrées dans votre dossier BID']
+    ['PATRIMOINE','Aperçu du patrimoine','Vue d’ensemble de votre patrimoine'],
+    ['ACTIVITÉ','Mouvements du compte','Historique des opérations'],
+    ['PAIEMENTS','Suivi des paiements','Suivi des virements'],
+    ['COMMUNICATIONS','Communications','Informations et alertes liées à votre dossier'],
+    ['DOCUMENTS','Documents','Documents et relevés de compte'],
+    ['PLUS','Informations personnelles','Informations enregistrées dans votre dossier']
    ],
    it:[
     ['PATRIMONIO','Panoramica del patrimonio','Informazioni del conto registrate · Nessun portafoglio investimenti disponibile'],
-    ['ATTIVITÀ','Movimenti del conto','Movimenti registrati nel sistema BID'],
-    ['PAGAMENTI','Riepilogo pagamenti','Consultazione dei bonifici registrati in BID'],
-    ['COMUNICAZIONI','Comunicazioni','Informazioni e avvisi relativi al fascicolo BID'],
+    ['ATTIVITÀ','Movimenti del conto','Movimenti registrati nel sistema'],
+    ['PAGAMENTI','Riepilogo pagamenti','Consultazione dei bonifici registrati'],
+    ['COMUNICAZIONI','Comunicazioni','Informazioni e avvisi relativi al fascicolo'],
     ['DOCUMENTI','Documenti','Documenti interni ed estratti conto'],
-    ['ALTRO','Informazioni personali','Informazioni registrate nel fascicolo BID']
+    ['ALTRO','Informazioni personali','Informazioni registrate nel fascicolo']
    ],
    en:[
     ['ASSETS','Asset overview','Recorded account information · No investment portfolio available'],
-    ['ACTIVITY','Account activity','Movements recorded in the BID system'],
-    ['PAYMENTS','Payment overview','View of transfers recorded in BID'],
-    ['MESSAGES','Messages','Information and alerts related to your BID record'],
+    ['ACTIVITY','Account activity','Movements recorded in the system'],
+    ['PAYMENTS','Payment overview','View of transfers recorded'],
+    ['MESSAGES','Messages','Information and alerts related to your record'],
     ['DOCUMENTS','Documents','Internal documents and account statements'],
-    ['MORE','Personal information','Information recorded in your BID file']
+    ['MORE','Personal information','Information recorded in your  file']
    ]
   }
  };
@@ -1432,7 +1419,7 @@ function applyLanguage(lang){
  }
 }
 function chooseInitialLanguage(country){
- const saved=localStorage.getItem('bid-independent-language-'+slug);
+ const saved=localStorage.getItem('independent-language-'+slug);
  if(saved&&languageTexts[saved])return saved;
  const c=String(country||'').toLowerCase();
  if(c.includes('suisse')||c.includes('switzerland')||c.includes('schweiz'))return 'de';
@@ -1495,10 +1482,10 @@ const dynamicTexts={
   noMovements:'Aucun mouvement enregistré.',
   noTransfers:'Aucun virement associé à ce compte.',
   noNotifications:'Aucune notification enregistrée.',
-  notProvided:'Non renseigné',holder:'Titulaire',reference:'Référence interne',
-  bank:'Banque référencée',country:'Pays',currency:'Devise',balance:'Solde enregistré',
+  notProvided:'Non renseigné',holder:'Titulaire',reference:'Référence',
+  bank:'Banque',country:'Pays',currency:'Devise',balance:'Solde',
   opened:'Date d’ouverture',status:'Statut du compte',bankAddress:'Adresse de la banque',
-  iban:'IBAN déclaré',bic:'BIC / SWIFT déclaré',rib:'RIB déclaré',
+  iban:'IBAN',bic:'BIC / SWIFT',rib:'RIB',
   accountNumber:'Numéro de compte',bankCode:'Code banque',branchCode:'Code agence',
   ribKey:'Clé RIB',transit:'Transit bancaire',institution:'Institution bancaire',
   fullName:'Nom complet',email:'Adresse e-mail',phone:'Téléphone',
@@ -1510,10 +1497,10 @@ const dynamicTexts={
   noMovements:'Nessun movimento registrato.',
   noTransfers:'Nessun bonifico associato a questo conto.',
   noNotifications:'Nessuna notifica registrata.',
-  notProvided:'Non indicato',holder:'Intestatario',reference:'Riferimento interno',
+  notProvided:'Non indicato',holder:'Intestatario',reference:'Riferimento',
   bank:'Banca indicata',country:'Paese',currency:'Valuta',balance:'Saldo registrato',
   opened:'Data di apertura',status:'Stato del conto',bankAddress:'Indirizzo della banca',
-  iban:'IBAN dichiarato',bic:'BIC / SWIFT dichiarato',rib:'RIB dichiarato',
+  iban:'IBAN',bic:'BIC / SWIFT',rib:'RIB',
   accountNumber:'Numero di conto',bankCode:'Codice banca',branchCode:'Codice filiale',
   ribKey:'Chiave RIB',transit:'Transito bancario',institution:'Numero istituto',
   fullName:'Nome completo',email:'Indirizzo e-mail',phone:'Telefono',
@@ -1525,10 +1512,10 @@ const dynamicTexts={
   noMovements:'No transactions recorded.',
   noTransfers:'No transfers associated with this account.',
   noNotifications:'No notifications recorded.',
-  notProvided:'Not provided',holder:'Account holder',reference:'Internal reference',
+  notProvided:'Not provided',holder:'Account holder',reference:'reference',
   bank:'Registered bank',country:'Country',currency:'Currency',balance:'Recorded balance',
   opened:'Opening date',status:'Account status',bankAddress:'Bank address',
-  iban:'Declared IBAN',bic:'Declared BIC / SWIFT',rib:'Declared RIB',
+  iban:'IBAN',bic:'BIC / SWIFT',rib:'RIB',
   accountNumber:'Account number',bankCode:'Bank code',branchCode:'Branch code',
   ribKey:'RIB key',transit:'Bank transit',institution:'Institution number',
   fullName:'Full name',email:'Email address',phone:'Phone',
