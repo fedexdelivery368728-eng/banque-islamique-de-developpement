@@ -2044,24 +2044,90 @@ function renderNotifications(){
   return;
  }
 
- const translations={
+ const dictionaries={
   de:{
+   'Nouveau dossier de virement entrant':'Neue eingehende Überweisung',
+   'Virement entrant':'Eingehende Überweisung',
+   'Nouveau virement interne à examiner':'Neue interne Überweisung zur Prüfung',
+   'Virement interne exécuté':'Interne Überweisung ausgeführt',
+   'Dossier de virement exécuté':'Überweisungsauftrag ausgeführt',
    'Ouverture du compte':'Kontoeröffnung',
    'Solde initial':'Eröffnungssaldo',
    'Crédit enregistré':'Gutschrift erfasst',
-   'Débit enregistré':'Belastung erfasst'
+   'Débit enregistré':'Belastung erfasst',
+   'Dossier ':'Referenz ',
+   'Émetteur :':'Absender:',
+   'Débit émetteur :':'Belasteter Betrag:',
+   'Débit :':'Belasteter Betrag:',
+   'Crédit bénéficiaire :':'Vorgesehener Empfängerbetrag:',
+   'Crédit prévu sur votre compte :':'Vorgesehener Betrag auf Ihrem Konto:',
+   'Crédit sur votre compte :':'Ihrem Konto gutgeschriebener Betrag:',
+   'Motif :':'Verwendungszweck:',
+   'Conditions à examiner :':'Zu prüfende Bedingung:',
+   'Veuillez consulter les conditions du dossier.':'Bitte prüfen Sie die Bedingungen des Auftrags.',
+   'Taux indicatif :':'Indikativer Wechselkurs:',
+   'Dossier de démonstration, sans confirmation de paiement bancaire.':'Interner Demonstrationseintrag; keine Bankzahlungsbestätigung.',
+   'Cette notification concerne une démonstration interne et ne constitue pas une confirmation de paiement bancaire.':'Diese Mitteilung betrifft einen internen Demonstrationsvorgang und ist keine Bankzahlungsbestätigung.',
+   'Démonstration uniquement, sans confirmation de paiement bancaire.':'Nur Demonstration; keine Bankzahlungsbestätigung.',
+   'Ce mouvement ne constitue pas une confirmation de paiement bancaire.':'Diese Buchung ist keine Bankzahlungsbestätigung.'
   },
   en:{
+   'Nouveau dossier de virement entrant':'New incoming transfer',
+   'Virement entrant':'Incoming transfer',
+   'Nouveau virement interne à examiner':'New internal transfer for review',
+   'Virement interne exécuté':'Internal transfer processed',
+   'Dossier de virement exécuté':'Transfer dossier processed',
    'Ouverture du compte':'Account opening',
    'Solde initial':'Opening balance',
    'Crédit enregistré':'Credit recorded',
-   'Débit enregistré':'Debit recorded'
+   'Débit enregistré':'Debit recorded',
+   'Dossier ':'Reference ',
+   'Émetteur :':'Sender:',
+   'Débit émetteur :':'Amount debited:',
+   'Débit :':'Amount debited:',
+   'Crédit bénéficiaire :':'Expected beneficiary amount:',
+   'Crédit prévu sur votre compte :':'Expected amount on your account:',
+   'Crédit sur votre compte :':'Amount credited to your account:',
+   'Motif :':'Purpose:',
+   'Conditions à examiner :':'Condition to review:',
+   'Veuillez consulter les conditions du dossier.':'Please review the transfer conditions.',
+   'Taux indicatif :':'Indicative exchange rate:',
+   'Dossier de démonstration, sans confirmation de paiement bancaire.':'Internal demonstration record; no bank payment confirmation.',
+   'Cette notification concerne une démonstration interne et ne constitue pas une confirmation de paiement bancaire.':'This notification concerns an internal demonstration and is not a bank payment confirmation.',
+   'Démonstration uniquement, sans confirmation de paiement bancaire.':'Demonstration only; no bank payment confirmation.',
+   'Ce mouvement ne constitue pas une confirmation de paiement bancaire.':'This movement is not a bank payment confirmation.'
   },
   it:{
+   'Nouveau dossier de virement entrant':'Nuovo bonifico in entrata',
+   'Virement entrant':'Bonifico in entrata',
+   'Nouveau virement interne à examiner':'Nuovo bonifico interno da esaminare',
+   'Virement interne exécuté':'Bonifico interno elaborato',
+   'Dossier de virement exécuté':'Pratica di bonifico elaborata',
    'Ouverture du compte':'Apertura del conto',
    'Solde initial':'Saldo iniziale',
    'Crédit enregistré':'Accredito registrato',
-   'Débit enregistré':'Addebito registrato'
+   'Débit enregistré':'Addebito registrato',
+   'Dossier ':'Riferimento ',
+   'Émetteur :':'Ordinante:',
+   'Débit émetteur :':'Importo addebitato:',
+   'Débit :':'Importo addebitato:',
+   'Crédit bénéficiaire :':'Importo previsto per il beneficiario:',
+   'Crédit prévu sur votre compte :':'Importo previsto sul tuo conto:',
+   'Crédit sur votre compte :':'Importo accreditato sul tuo conto:',
+   'Motif :':'Causale:',
+   'Conditions à examiner :':'Condizione da verificare:',
+   'Veuillez consulter les conditions du dossier.':'Consulta le condizioni della pratica.',
+   'Taux indicatif :':'Tasso di cambio indicativo:',
+   'Dossier de démonstration, sans confirmation de paiement bancaire.':'Registrazione dimostrativa interna; nessuna conferma di pagamento bancario.',
+   'Cette notification concerne une démonstration interne et ne constitue pas une confirmation de paiement bancaire.':'Questa notifica riguarda una dimostrazione interna e non costituisce una conferma di pagamento bancario.',
+   'Démonstration uniquement, sans confirmation de paiement bancaire.':'Solo dimostrazione; nessuna conferma di pagamento bancario.',
+   'Ce mouvement ne constitue pas une confirmation de paiement bancaire.':'Questo movimento non costituisce una conferma di pagamento bancario.'
+  },
+  fr:{
+   'Ouverture du compte':'Ouverture du compte',
+   'Solde initial':'Solde initial',
+   'Crédit enregistré':'Crédit enregistré',
+   'Débit enregistré':'Débit enregistré'
   }
  };
 
@@ -2077,34 +2143,51 @@ function renderNotifications(){
   const body=document.createElement('div');
   body.className='notification-content';
 
-  const strong=document.createElement('strong');
   const lang=currentLanguage;
-  const dictionary=translations[lang]||{};
-  const title=String(n.title||'');
-  strong.textContent=dictionary[title]||title;
+  const dictionary=dictionaries[lang]||dictionaries.fr;
+  let title=String(n.title||'');
+  let description=String(n.message||'');
 
-  const description=String(n.message||'')
+  Object.entries(dictionary).sort((a,b)=>b[0].length-a[0].length)
+   .forEach(([source,target])=>{
+    title=title.split(source).join(target);
+    description=description.split(source).join(target);
+   });
+
+  const strong=document.createElement('strong');
+  strong.textContent=title;
+
+  const hasUnconfirmedNotice=/Dossier de démonstration, sans confirmation de paiement bancaire\.|Internal demonstration record; no bank payment confirmation\.|Interner Demonstrationseintrag; keine Bankzahlungsbestätigung\.|Registrazione dimostrativa interna; nessuna conferma di pagamento bancario\./i.test(description);
+
+  description=description
+   .replace(/Dossier de démonstration, sans confirmation de paiement bancaire\.|Internal demonstration record; no bank payment confirmation\.|Interner Demonstrationseintrag; keine Bankzahlungsbestätigung\.|Registrazione dimostrativa interna; nessuna conferma di pagamento bancario\./gi,'')
    .replace(/\s*[·•]\s*\d{1,2}[./-]\d{1,2}[./-]\d{2,4}(?:,\s*\d{1,2}:\d{2})?\s*$/,'')
    .trim();
 
-  const formatted=description.replace(
-   /\.\s+(?=(?:Émetteur|Débit|Crédit bénéficiaire|Crédit prévu sur votre compte|Montant débité|Montant المستفيد|Taux indicatif|Motif|Conditions à examiner|Sender|Debited|Credited|Indicative rate|Reason|Conditions)\s*:)/gi,
-   '.\n'
-  );
+  if(hasUnconfirmedNotice){
+   const status={
+    fr:'Paiement non confirmé',
+    de:'Zahlung nicht bestätigt',
+    en:'Payment not confirmed',
+    it:'Pagamento non confermato'
+   };
+   description += (description?' ':'') + status[currentLanguage];
+  }
 
   const details=document.createElement('div');
   details.className='notification-details';
 
-  formatted.split(/\n/).filter(Boolean).forEach(line=>{
-   const item=document.createElement('div');
-   item.className='notification-line';
-   item.textContent=line.trim();
+  description.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ý])/u)
+   .filter(Boolean).forEach(line=>{
+    const item=document.createElement('div');
+    item.className='notification-line';
+    item.textContent=line.trim();
 
-   if(/sans confirmation de paiement bancaire|not a bank payment confirmation|not a bank-issued payment confirmation|ليس تأكيد دفع مصرفي/i.test(line)){
-    item.classList.add('notification-payment-status');
-   }
-   details.appendChild(item);
-  });
+    if(/no bank payment confirmation|keine Bankzahlungsbestätigung|nessuna conferma di pagamento bancario|sans confirmation de paiement bancaire|ne constitue pas une confirmation de paiement bancaire/i.test(line)){
+     item.classList.add('notification-payment-status');
+    }
+    details.appendChild(item);
+   });
 
   body.append(strong,details);
   row.append(icon,body);
