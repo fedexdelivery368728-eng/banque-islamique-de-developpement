@@ -1560,17 +1560,61 @@ function renderMovements(){
 }
 function renderAccount(){
  const a=accountData.account;
+ const bankName=String(a.bank_name||'').trim();
+ const country=String(a.country||'').trim().toLowerCase();
+ const bankLower=bankName.toLowerCase();
+ const isSwiss=country.includes('suisse')||country.includes('switzerland')||
+  bankLower.includes('ubs')||bankLower.includes('zkb')||bankLower.includes('kantonalbank');
 
  text('welcome',dt('welcome')+a.holder);
  text('miniHolder',a.holder);
- text('miniReference',a.reference);
+ text('miniReference',isSwiss?'':a.reference);
  text('avatar',(a.holder||'B').trim().charAt(0).toUpperCase());
  text('balance',money(a.balance_cents,a.currency));
- text('balanceReference',dt('balanceReference')+a.reference);
+ text('balanceReference',isSwiss?'':dt('balanceReference')+a.reference);
  text('bankCard',a.bank_name);
  text('countryCard',a.country);
  text('homeBank',a.bank_name);
- const fields=[
+
+ const bankLogoDomains={
+  'Attijariwafa bank':'attijariwafabank.com','BANK OF AFRICA':'bankofafrica.ma',
+  'Afriland First Bank':'afrilandfirstbank.com','BICEC':'bicec.com',
+  'BNP Paribas':'group.bnpparibas','Société Générale':'societegenerale.com',
+  'Emirates NBD':'emiratesnbd.com','First Abu Dhabi Bank':'bankfab.com',
+  'Royal Bank of Canada (RBC)':'rbc.com','Bank of Montreal (BMO)':'bmo.com',
+  'JPMorgan Chase':'jpmorganchase.com','Bank of America':'bankofamerica.com',
+  'Bank Leumi':'leumi.co.il','Bank Hapoalim':'bankhapoalim.com',
+  'HSBC UK':'hsbc.com','Barclays':'home.barclays',
+  'Cayman National Bank':'caymannational.com','Butterfield Bank (Cayman)':'butterfieldgroup.com',
+  'Saudi National Bank':'alahli.com','Al Rajhi Bank':'alrajhibank.com.sa',
+  'UBS Switzerland AG':'ubs.com','Zürcher Kantonalbank (ZKB)':'zkb.ch',
+  'Qatar National Bank (QNB)':'qnb.com','Commercial Bank of Qatar':'cbq.qa',
+  'Dubai Islamic Bank':'dib.ae','DIB':'dib.ae'
+ };
+ const bankDomain=bankLogoDomains[bankName]||(bankLower.includes('dubai islamic')?'dib.ae':'');
+ $('accountDetails').replaceChildren();
+
+ if(bankDomain){
+  const logoWrap=document.createElement('div');
+  logoWrap.style.cssText='display:flex;align-items:center;gap:12px;margin-bottom:16px';
+  const logo=document.createElement('img');
+  logo.src='https://www.google.com/s2/favicons?domain='+encodeURIComponent(bankDomain)+'&sz=128';
+  logo.alt='Logo '+bankName;
+  logo.style.cssText='width:52px;height:52px;object-fit:contain;border-radius:8px;background:#fff;padding:5px';
+  const bankTitle=document.createElement('strong');
+  bankTitle.textContent=bankName;
+  logoWrap.append(logo,bankTitle);
+  $('accountDetails').appendChild(logoWrap);
+ }
+
+ const fields=isSwiss ? [
+  [dt('holder'),a.holder],[dt('bank'),a.bank_name],
+  [dt('country'),a.country],[dt('currency'),a.currency],
+  [dt('balance'),money(a.balance_cents,a.currency)],[dt('status'),a.status],
+  [dt('bankAddress'),a.bank_address],
+  [dt('iban'),a.bank_account_iban||a.iban],
+  [dt('bic'),a.bank_account_bic||a.swift]
+ ] : [
   [dt('holder'),a.holder],[dt('reference'),a.reference],
   [dt('bank'),a.bank_name],[dt('country'),a.country],
   [dt('currency'),a.currency],[dt('balance'),money(a.balance_cents,a.currency)],
@@ -1584,15 +1628,18 @@ function renderAccount(){
   [dt('ribKey'),a.bank_rib_key],[dt('transit'),a.bank_transit_number],
   [dt('institution'),a.bank_institution_number]
  ];
- $('accountDetails').replaceChildren();
  fields.forEach(([label,value])=>detail($('accountDetails'),label,value==null?'':String(value)));
+
  $('profileDetails').replaceChildren();
- [
+ const profileFields=isSwiss ? [
+  [dt('fullName'),a.holder],[dt('accountCountry'),a.country],[dt('bank'),a.bank_name]
+ ] : [
   [dt('fullName'),a.holder],[dt('email'),a.holder_email],
   [dt('phone'),a.holder_phone],[dt('address'),a.holder_address],
   [dt('accountCountry'),a.country],[dt('bank'),a.bank_name],
   [dt('accountReference'),a.reference]
- ].forEach(([label,value])=>detail($('profileDetails'),label,value));
+ ];
+ profileFields.forEach(([label,value])=>detail($('profileDetails'),label,value));
 
  const avatar=$('avatar');
  avatar.textContent=(a.holder||'B').trim().charAt(0).toUpperCase()||'B';
@@ -1604,7 +1651,6 @@ function renderAccount(){
   miniPhoto.alt='Photo du titulaire';
   miniPhoto.style.cssText='width:100%;height:100%;object-fit:cover;display:block';
   avatar.replaceChildren(miniPhoto);
-
   const profilePhoto=document.createElement('img');
   profilePhoto.src=a.holder_photo;
   profilePhoto.alt='Photo du titulaire';
