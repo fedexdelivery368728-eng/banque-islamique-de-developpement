@@ -1078,6 +1078,12 @@ body.theme-zkb .main .page:not(#page-home) .action:hover{
    <section class="page" id="page-transfers">
     <div class="page-heading"><div><div class="eyebrow">SUIVI DES VIREMENTS</div><h1>Virements</h1><p>Suivi des virements</p></div></div>
     <div class="panel">
+     <h2 class="card-title">Dossiers entrants</h2>
+     <p class="small-note">Dossiers transmis à ce compte pour examen. Leur affichage ne constitue pas une confirmation de paiement.</p>
+     <div class="table-wrap"><table><thead><tr><th>Référence</th><th>Émetteur</th><th>Date</th><th>Montant</th><th>Motif et conditions</th><th>Statut</th></tr></thead><tbody id="incomingTransfers"></tbody></table></div>
+    </div>
+    <div class="panel" style="margin-top:16px">
+     <h2 class="card-title">Virements sortants</h2>
      <div class="table-wrap"><table><thead><tr><th>Référence</th><th>Bénéficiaire</th><th>Date</th><th>Montant</th><th>Statut</th></tr></thead><tbody id="allTransfers"></tbody></table></div>
     </div>
    </section>
@@ -1220,7 +1226,7 @@ function applyLanguage(lang){
  const t=languageTexts[lang];
  document.documentElement.lang=lang;
  $('languageSelect').value=lang;
- const set=(id,value)=>{if($(id))$(id).textContent=value;};
+ const set=(id,value)=>{if($(id))$(id).textContent=value==null?'':value;};
  set('logout',t.logout);
  const login=$('login');
  if(login){
@@ -1232,6 +1238,8 @@ function applyLanguage(lang){
   const submit=login.querySelector('button[type="submit"]');if(submit)submit.textContent=t.loginButton;
  }
  set('welcome',t.welcome+(accountData?.account?.holder?', '+accountData.account.holder:''));
+ const balanceLabel=document.querySelector('.balance-card .card-label');
+ if(balanceLabel)balanceLabel.textContent=t.balance;
  const bankMenus={
   ubs:{
    de:['Übersicht','Konten & Karten','Aktivität','Zahlungen','Mitteilungen','Dokumente','Profil'],
@@ -1256,9 +1264,15 @@ function applyLanguage(lang){
   if(icon)b.appendChild(icon);
   b.append(' '+(bankMenu?bankMenu[lang][i]:t[navKeys[i]]));
  });
+ const account=accountData?.account||{};
+ const bankName=String(account.bank_name||'').toLowerCase();
+ const country=String(account.country||'').toLowerCase();
+ const isSwiss=country.includes('suisse')||country.includes('switzerland')||
+  bankName.includes('ubs')||bankName.includes('zkb')||bankName.includes('kantonalbank')||
+  bankName.includes('zürcher')||bankName.includes('zurcher');
  const labels={
-  'homeBank':accountData?.account?.bank_name||'',
-  'balanceReference':t.internalReference+(accountData?.account?.reference||'')
+  'homeBank':account.bank_name||'',
+  'balanceReference':isSwiss?'':((t.internalReference||'')+(account.reference||''))
  };
  Object.entries(labels).forEach(([id,v])=>set(id,v));
  set('downloadStatement',t.download);
@@ -1565,13 +1579,19 @@ function renderAccount(){
  const bankLower=bankName.toLowerCase();
  const isSwiss=country.includes('suisse')||country.includes('switzerland')||
   bankLower.includes('ubs')||bankLower.includes('zkb')||bankLower.includes('kantonalbank');
+ const isZkb=bankLower.includes('zkb')||bankLower.includes('kantonalbank')||
+  bankLower.includes('zürcher')||bankLower.includes('zurcher');
 
  text('welcome',dt('welcome')+a.holder);
- text('miniHolder',a.holder);
- text('miniReference',isSwiss?'':a.reference);
+ $('miniHolder').textContent=a.holder||'';
+ $('miniReference').textContent=isSwiss?'':(a.reference||'');
  text('avatar',(a.holder||'B').trim().charAt(0).toUpperCase());
  text('balance',money(a.balance_cents,a.currency));
- text('balanceReference',isSwiss?'':dt('balanceReference')+a.reference);
+ $('balanceReference').textContent=isSwiss?'':(a.reference?dt('balanceReference')+a.reference:'');
+ if(isZkb){
+  $('miniReference').textContent='';
+  $('balanceReference').textContent='';
+ }
  text('bankCard',a.bank_name);
  text('countryCard',a.country);
  text('homeBank',a.bank_name);
@@ -1660,6 +1680,34 @@ function renderAccount(){
  renderMovements();
 }
 function renderTransfers(){
+ const incoming=$('incomingTransfers');
+ if(incoming){
+  incoming.replaceChildren();
+  const items=portalData.incoming_transfers||[];
+  if(!items.length){
+   emptyRow(incoming,6,'Aucun dossier entrant.');
+  }else{
+   items.forEach(t=>{
+    const tr=document.createElement('tr');
+    cell(tr,t.reference||'—');
+    cell(tr,t.sender?.name||'—');
+    cell(tr,date(t.created_at));
+    cell(tr,money(t.amount_cents,t.currency));
+    const detail=cell(tr,'');
+    const reason=document.createElement('div');
+    reason.textContent='Motif : '+(t.reason||'—');
+    const conditions=document.createElement('small');
+    conditions.textContent='Conditions : '+(t.condition_text||'—');
+    detail.append(reason,conditions);
+    const statusCell=cell(tr,'');
+    const badge=document.createElement('span');
+    badge.className='status';
+    badge.textContent=t.status_label||t.status;
+    statusCell.appendChild(badge);
+    incoming.appendChild(tr);
+   });
+  }
+ }
  const tbody=$('allTransfers');tbody.replaceChildren();
  const transfers=portalData.transfers||[];
  if(!transfers.length){emptyRow(tbody,5,dt('noTransfers'));return;}
@@ -1681,10 +1729,16 @@ function renderNotifications(){
  if(!items.length){const p=document.createElement('div');p.className='empty';p.textContent=dt('noNotifications');list.appendChild(p);return;}
  items.forEach(n=>{
   const row=document.createElement('div');row.className='notification';
-  const icon=document.createElement('div');icon.className='notif-icon';icon.textContent=n.type==='transfer'?'⇄':'↕';
+  const icon=document.createElement('div');icon.className='notif-icon';icon.textContent=
+   n.type==='incoming'?'⇢':n.type==='message'?'✉':n.type==='transfer'?'⇄':'↕';
   const body=document.createElement('div');
   const strong=document.createElement('strong');strong.textContent=n.title;
-  const message=document.createElement('small');message.textContent=n.message+' · '+date(n.date);
+  const message=document.createElement('small');
+  const eventDate=n.date ? new Date(n.date) : null;
+  const dateTime=eventDate && !Number.isNaN(eventDate.getTime())
+   ? eventDate.toLocaleString(currentLanguage==='fr'?'fr-FR':currentLanguage==='de'?'de-DE':currentLanguage==='it'?'it-IT':'en-GB',{dateStyle:'medium',timeStyle:'short'})
+   : '';
+  message.textContent=n.message+(dateTime?' · '+dateTime:'');
   body.append(strong,message);row.append(icon,body);list.appendChild(row);
  });
 }
