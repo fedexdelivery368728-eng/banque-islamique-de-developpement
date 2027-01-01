@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Espace bancaire indépendant — BID</title>
+<title>Espace bancaire indépendant</title>
 <style>
 :root{
  --primary:#087b53;--primary-dark:#075b40;--soft:#eaf5ef;
@@ -1120,18 +1120,18 @@ const languageNames={de:'Deutsch',fr:'Français',it:'Italiano',en:'English'};
 const languageTexts={
  de:{
   logout:'Abmelden',loginTitle:'Anmeldung bei Ihrem Konto',
-  loginIntro:'Verwenden Sie die Zugangsdaten, die Ihnen von der BID-Plattformverwaltung mitgeteilt wurden.',
+  loginIntro:'Verwenden Sie die Zugangsdaten, die Ihnen von der Plattformverwaltung mitgeteilt wurden.',
   username:'Benutzername',password:'Passwort',loginButton:'Anmelden',
   menu:'HAUPTMENÜ',home:'Startseite',accounts:'Meine Konten',
   history:'Verlauf',transfers:'Überweisungen',notifications:'Benachrichtigungen',
   documents:'Dokumente',profile:'Profil',welcome:'Willkommen',
-  overview:'Kontoübersicht',balance:'Bei BID gespeicherter Kontostand',
+  overview:'Kontoübersicht',balance:'In diesem Bereich gespeicherter Kontostand',
   bank:'Referenziertes Institut',quickAccounts:'Kontodaten',
   statement:'Interner Kontoauszug',recent:'Letzte erfasste Kontobewegungen',
   date:'Datum',operation:'Vorgang',description:'Beschreibung',amount:'Betrag',
   accountInfo:'BANKINFORMATIONEN',accountSubtitle:'Für Ihr Konto gespeicherte Angaben',
   mainAccount:'Hauptkonto',activity:'KONTOAKTIVITÄT',
-  historySubtitle:'Tatsächlich in der BID-Datenbank gespeicherte Bewegungen',
+  historySubtitle:'In diesem Bereich gespeicherte Kontobewegungen',
   tracking:'TRANSAKTIONSÜBERSICHT',transferSubtitle:'Überweisungen zu Ihrem Konto',
   info:'KONTOINFORMATIONEN',alerts:'Benachrichtigungen',
   documentsTitle:'IHRE DOKUMENTE',documentsSubtitle:'Interne Dokumente für Ihren Bereich',
@@ -1169,7 +1169,7 @@ const languageTexts={
  },
  it:{
   logout:'Esci',loginTitle:'Accedi al tuo conto',
-  loginIntro:'Utilizza le credenziali fornite dall’amministrazione della piattaforma BID.',
+  loginIntro:'Utilizza le credenziali fornite dall’amministrazione della piattaforma.',
   username:'Nome utente',password:'Password',loginButton:'Accedi',
   menu:'MENU PRINCIPALE',home:'Home',accounts:'I miei conti',
   history:'Cronologia',transfers:'Bonifici',notifications:'Notifiche',
@@ -1292,14 +1292,14 @@ function applyLanguage(lang){
   ubs:{
    de:{eyebrow:'FINANZÜBERSICHT',overview:'Ihre Konten und Finanzen',balance:'Kontostand · Datensatz',bank:'Hinterlegte Bankverbindung',quick:['Konten anzeigen','Transaktionen','Zahlungen','Kontoauszug'],recent:'Letzte Kontobewegungen',all:'Alle anzeigen'},
    fr:{eyebrow:'APERÇU FINANCIER',overview:'Vos comptes et vos finances',balance:'Solde du compte',bank:'Coordonnées bancaires enregistrées',quick:['Voir les comptes','Transactions','Paiements','Relevé de compte'],recent:'Derniers mouvements du compte',all:'Tout afficher'},
-   it:{eyebrow:'PANORAMICA FINANZIARIA',overview:'I tuoi conti e le tue finanze',balance:'Saldo · Registrazione interna BID',bank:'Coordinate bancarie registrate',quick:['Visualizza conti','Transazioni','Pagamenti','Estratto conto'],recent:'Ultimi movimenti del conto',all:'Mostra tutto'},
-   en:{eyebrow:'FINANCIAL OVERVIEW',overview:'Your accounts and finances',balance:'Balance · Internal BID record',bank:'Registered banking details',quick:['View accounts','Transactions','Payments','Account statement'],recent:'Recent account activity',all:'View all'}
+   it:{eyebrow:'PANORAMICA FINANZIARIA',overview:'I tuoi conti e le tue finanze',balance:'Saldo · Registrazione interna',bank:'Coordinate bancarie registrate',quick:['Visualizza conti','Transazioni','Pagamenti','Estratto conto'],recent:'Ultimi movimenti del conto',all:'Mostra tutto'},
+   en:{eyebrow:'FINANCIAL OVERVIEW',overview:'Your accounts and finances',balance:'Balance · Internal account record',bank:'Registered banking details',quick:['View accounts','Transactions','Payments','Account statement'],recent:'Recent account activity',all:'View all'}
   },
   zkb:{
-   de:{eyebrow:'KONTOÜBERSICHT',overview:'Ihre finanzielle Übersicht',balance:'Kontostand · Interner BID-Datensatz',bank:'Hinterlegte Bankverbindung',quick:['Vermögen ansehen','Kontobewegungen','Zahlungsübersicht','Dokumente ansehen'],recent:'Neueste Kontobewegungen',all:'Alle anzeigen'},
+   de:{eyebrow:'KONTOÜBERSICHT',overview:'Ihre finanzielle Übersicht',balance:'Kontostand · Interner Kontodatensatz',bank:'Hinterlegte Bankverbindung',quick:['Vermögen ansehen','Kontobewegungen','Zahlungsübersicht','Dokumente ansehen'],recent:'Neueste Kontobewegungen',all:'Alle anzeigen'},
    fr:{eyebrow:'APERÇU DU COMPTE',overview:'Votre situation financière',balance:'Solde du compte',bank:'Établissement bancaire enregistré',quick:['Voir le patrimoine','Mouvements du compte','Suivi des paiements','Voir les documents'],recent:'Derniers mouvements du compte',all:'Tout afficher'},
-   it:{eyebrow:'PANORAMICA DEL CONTO',overview:'La tua situazione finanziaria',balance:'Saldo · Registrazione interna BID',bank:'Istituto bancario registrato',quick:['Visualizza patrimonio','Movimenti del conto','Riepilogo pagamenti','Visualizza documenti'],recent:'Ultimi movimenti del conto',all:'Mostra tutto'},
-   en:{eyebrow:'ACCOUNT OVERVIEW',overview:'Your financial overview',balance:'Balance · Internal BID record',bank:'Registered banking institution',quick:['View assets','Account activity','Payment overview','View documents'],recent:'Recent account activity',all:'View all'}
+   it:{eyebrow:'PANORAMICA DEL CONTO',overview:'La tua situazione finanziaria',balance:'Saldo · Registrazione interna',bank:'Istituto bancario registrato',quick:['Visualizza patrimonio','Movimenti del conto','Riepilogo pagamenti','Visualizza documenti'],recent:'Ultimi movimenti del conto',all:'Mostra tutto'},
+   en:{eyebrow:'ACCOUNT OVERVIEW',overview:'Your financial overview',balance:'Balance · Internal account record',bank:'Registered banking institution',quick:['View assets','Account activity','Payment overview','View documents'],recent:'Recent account activity',all:'View all'}
   }
  };
  const swissBank=document.body.classList.contains('theme-ubs')?'ubs':
@@ -1330,10 +1330,10 @@ function applyLanguage(lang){
    de:[
     ['KONTEN & KARTEN','Konten und Karten','Hinterlegte Kontoinformationen · Kartenfunktionen nicht aktiviert'],
     ['AKTIVITÄT','Kontoaktivität','Übersicht der intern erfassten Kontobewegungen'],
-    ['ZAHLUNGEN','Zahlungsübersicht','Anzeige der im BID-System erfassten Überweisungen'],
+    ['ZAHLUNGEN','Zahlungsübersicht','Anzeige der in diesem Bereich erfassten Überweisungen'],
     ['MITTEILUNGEN','Benachrichtigungen','Informationen zu den gespeicherten Kontobewegungen'],
     ['DOKUMENTE','Dokumente','Interne Dokumente und Kontoauszüge'],
-    ['PROFIL','Persönliches Profil','Ihre im BID-Datensatz gespeicherten Angaben']
+    ['PROFIL','Persönliches Profil','Ihre in diesem Bereich gespeicherten Angaben']
    ],
    fr:[
     ['COMPTES ET CARTES','Comptes et cartes','Coordonnées du compte · Fonctions de carte non activées'],
@@ -1367,7 +1367,7 @@ function applyLanguage(lang){
     ['ZAHLUNGEN','Zahlungsübersicht','Anzeige der im System erfassten Überweisungen'],
     ['MITTEILUNGEN','Mitteilungen','Informationen und Meldungen zu Ihrem Datensatz'],
     ['DOKUMENTE','Dokumente','Interne Dokumente und Kontoauszüge'],
-    ['MEHR','Persönliche Informationen','Ihre im BID-Datensatz gespeicherten Angaben']
+    ['MEHR','Persönliche Informationen','Ihre in diesem Bereich gespeicherten Angaben']
    ],
    fr:[
     ['PATRIMOINE','Aperçu du patrimoine','Vue d’ensemble de votre patrimoine'],
