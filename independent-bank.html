@@ -1006,6 +1006,27 @@ body.theme-zkb .main .page:not(#page-home) .action:hover{
   <input id="password" type="password" autocomplete="current-password" required>
   <button class="primary-button" type="submit">Se connecter</button>
  </form>
+ <button type="button" class="link-button" id="forgotPasswordLink" style="margin-top:14px">Mot de passe oublié ?</button>
+ <section id="passwordRecovery" hidden style="margin-top:22px">
+  <h2 id="recoveryTitle">Récupération du mot de passe</h2>
+  <p class="small-note" id="recoveryIntro">Un code sera envoyé à l’adresse e-mail déjà enregistrée pour ce compte.</p>
+  <form id="recoveryRequestForm">
+   <label for="recoveryUsername" id="recoveryUsernameLabel">Identifiant</label>
+   <input id="recoveryUsername" autocomplete="username" required maxlength="40">
+   <button class="primary-button" type="submit" id="recoverySendButton">Envoyer le code</button>
+  </form>
+  <form id="recoveryConfirmForm" hidden style="margin-top:16px">
+   <label for="recoveryCode" id="recoveryCodeLabel">Code de vérification</label>
+   <input id="recoveryCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+   <label for="recoveryNewPassword" id="recoveryNewPasswordLabel">Nouveau mot de passe</label>
+   <input id="recoveryNewPassword" type="password" autocomplete="new-password" minlength="8" maxlength="200" required>
+   <label for="recoveryConfirmPassword" id="recoveryConfirmPasswordLabel">Confirmer le nouveau mot de passe</label>
+   <input id="recoveryConfirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="200" required>
+   <button class="primary-button" type="submit" id="recoveryConfirmButton">Réinitialiser le mot de passe</button>
+  </form>
+  <p id="recoveryMessage" role="status" aria-live="polite"></p>
+  <button type="button" class="link-button" id="recoveryBackButton">Retour à la connexion</button>
+ </section>
  <p id="error" role="alert"></p>
 </section>
 
@@ -1251,6 +1272,18 @@ const languageTexts={
   noNotifications:'No notifications recorded.',
   }
 };
+const recoveryTexts={
+ de:{link:'Passwort vergessen?',title:'Passwort wiederherstellen',intro:'Ein Code wird an die für dieses Konto registrierte E-Mail-Adresse gesendet.',username:'Benutzername',send:'Code senden',code:'Bestätigungscode',newPassword:'Neues Passwort',confirmPassword:'Neues Passwort bestätigen',reset:'Passwort zurücksetzen',back:'Zurück zur Anmeldung',sent:'Falls das Konto dafür infrage kommt, wird ein Code an die registrierte E-Mail-Adresse gesendet.',success:'Das Passwort wurde geändert. Sie können sich jetzt anmelden.',invalid:'Der Code ist ungültig oder abgelaufen. Fordern Sie einen neuen Code an.',short:'Das Passwort muss mindestens 8 Zeichen enthalten.',long:'Das Passwort darf höchstens 200 Zeichen enthalten.',mismatch:'Die Passwörter stimmen nicht überein.',failed:'Die Wiederherstellung ist derzeit nicht möglich.'},
+ fr:{link:'Mot de passe oublié ?',title:'Récupération du mot de passe',intro:'Un code sera envoyé à l’adresse e-mail déjà enregistrée pour ce compte.',username:'Identifiant',send:'Envoyer le code',code:'Code de vérification',newPassword:'Nouveau mot de passe',confirmPassword:'Confirmer le nouveau mot de passe',reset:'Réinitialiser le mot de passe',back:'Retour à la connexion',sent:'Si le compte est éligible, un code sera envoyé à son adresse e-mail enregistrée.',success:'Le mot de passe a été modifié. Vous pouvez maintenant vous connecter.',invalid:'Le code est invalide ou expiré. Demandez un nouveau code.',short:'Le mot de passe doit contenir au moins 8 caractères.',long:'Le mot de passe ne peut pas dépasser 200 caractères.',mismatch:'Les mots de passe ne correspondent pas.',failed:'La récupération est momentanément impossible.'},
+ it:{link:'Password dimenticata?',title:'Recupero della password',intro:'Un codice verrà inviato all’indirizzo e-mail già registrato per questo conto.',username:'Nome utente',send:'Invia il codice',code:'Codice di verifica',newPassword:'Nuova password',confirmPassword:'Conferma la nuova password',reset:'Reimposta la password',back:'Torna all’accesso',sent:'Se il conto è idoneo, verrà inviato un codice all’indirizzo e-mail registrato.',success:'La password è stata modificata. Ora puoi accedere.',invalid:'Il codice non è valido o è scaduto. Richiedi un nuovo codice.',short:'La password deve contenere almeno 8 caratteri.',long:'La password non può superare 200 caratteri.',mismatch:'Le password non corrispondono.',failed:'Il recupero non è momentaneamente disponibile.'},
+ en:{link:'Forgot password?',title:'Password recovery',intro:'A code will be sent to the email address already registered for this account.',username:'Username',send:'Send code',code:'Verification code',newPassword:'New password',confirmPassword:'Confirm new password',reset:'Reset password',back:'Back to sign in',sent:'If the account is eligible, a code will be sent to its registered email address.',success:'Your password has been changed. You can now sign in.',invalid:'The code is invalid or expired. Request a new code.',short:'The password must contain at least 8 characters.',long:'The password cannot exceed 200 characters.',mismatch:'The passwords do not match.',failed:'Recovery is temporarily unavailable.'}
+};
+function applyRecoveryTranslations(lang){
+ const t=recoveryTexts[lang]||recoveryTexts.en;
+ const values={forgotPasswordLink:t.link,recoveryTitle:t.title,recoveryIntro:t.intro,recoveryUsernameLabel:t.username,recoverySendButton:t.send,recoveryCodeLabel:t.code,recoveryNewPasswordLabel:t.newPassword,recoveryConfirmPasswordLabel:t.confirmPassword,recoveryConfirmButton:t.reset,recoveryBackButton:t.back};
+ Object.entries(values).forEach(([id,value])=>{const el=$(id);if(el)el.textContent=value;});
+}
+
 function applyLanguage(lang){
  if(!languageTexts[lang])return;
  currentLanguage=lang;
@@ -1266,8 +1299,9 @@ function applyLanguage(lang){
   const labels=login.querySelectorAll('label');
   if(labels[0])labels[0].textContent=t.username;
   if(labels[1])labels[1].textContent=t.password;
-  const submit=login.querySelector('button[type="submit"]');if(submit)submit.textContent=t.loginButton;
+  const submit=login.querySelector('#loginForm button[type="submit"]');if(submit)submit.textContent=t.loginButton;
  }
+ applyRecoveryTranslations(lang);
  set('welcome',t.welcome+(accountData?.account?.holder?', '+accountData.account.holder:''));
  const balanceLabel=document.querySelector('.balance-card .card-label');
  if(balanceLabel)balanceLabel.textContent=t.balance;
@@ -2095,6 +2129,66 @@ $('loginForm').addEventListener('submit',async event=>{
   await loadAccount();
  }catch(e){text('error','Identifiant ou mot de passe incorrect, ou compte indisponible.');}
 });
+$('forgotPasswordLink').addEventListener('click',()=>{
+ $('recoveryUsername').value=$('username').value.trim();
+ $('recoveryMessage').textContent='';
+ $('recoveryRequestForm').hidden=false;
+ $('recoveryConfirmForm').hidden=true;
+ $('passwordRecovery').hidden=false;
+ $('forgotPasswordLink').hidden=true;
+});
+$('recoveryBackButton').addEventListener('click',()=>{
+ $('passwordRecovery').hidden=true;
+ $('forgotPasswordLink').hidden=false;
+ $('recoveryRequestForm').reset();
+ $('recoveryConfirmForm').reset();
+ $('recoveryMessage').textContent='';
+});
+$('recoveryRequestForm').addEventListener('submit',async event=>{
+ event.preventDefault();
+ const t=recoveryTexts[currentLanguage]||recoveryTexts.en;
+ const username=$('recoveryUsername').value.trim();
+ const button=$('recoverySendButton');
+ button.disabled=true;
+ $('recoveryMessage').textContent='';
+ try{
+  await request('/api/independent-bank/'+encodeURIComponent(slug)+'/password-reset/request',{
+   method:'POST',body:JSON.stringify({username})
+  });
+  $('recoveryConfirmForm').hidden=false;
+  $('recoveryMessage').textContent=t.sent;
+  $('recoveryCode').focus();
+ }catch(error){$('recoveryMessage').textContent=t.failed;}
+ finally{button.disabled=false;}
+});
+$('recoveryConfirmForm').addEventListener('submit',async event=>{
+ event.preventDefault();
+ const t=recoveryTexts[currentLanguage]||recoveryTexts.en;
+ const username=$('recoveryUsername').value.trim();
+ const code=$('recoveryCode').value.trim();
+ const newPassword=$('recoveryNewPassword').value;
+ const confirmPassword=$('recoveryConfirmPassword').value;
+ const button=$('recoveryConfirmButton');
+ $('recoveryMessage').textContent='';
+ if(newPassword.length<8){$('recoveryMessage').textContent=t.short;return;}
+ if(newPassword.length>200){$('recoveryMessage').textContent=t.long;return;}
+ if(newPassword!==confirmPassword){$('recoveryMessage').textContent=t.mismatch;return;}
+ button.disabled=true;
+ try{
+  await request('/api/independent-bank/'+encodeURIComponent(slug)+'/password-reset/confirm',{
+   method:'POST',body:JSON.stringify({username,code,newPassword,confirmPassword})
+  });
+  $('recoveryMessage').textContent=t.success;
+  $('recoveryConfirmForm').reset();
+  $('password').value='';
+  $('passwordRecovery').hidden=true;
+  $('forgotPasswordLink').hidden=false;
+  $('username').value=username;
+ }catch(error){
+  $('recoveryMessage').textContent=({RESET_CODE_INVALID:t.invalid,PASSWORD_TOO_SHORT:t.short,PASSWORD_TOO_LONG:t.long,PASSWORD_CONFIRMATION_MISMATCH:t.mismatch})[error.message]||t.failed;
+ }finally{button.disabled=false;}
+});
+
 $('changePasswordForm').addEventListener('submit',async event=>{
  event.preventDefault();
 

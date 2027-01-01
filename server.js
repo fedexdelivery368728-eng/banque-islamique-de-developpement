@@ -6761,6 +6761,24 @@ const independentMoneyToCents = value => {
 ensureIndependentAccountColumn('login_username', "TEXT NOT NULL DEFAULT ''");
 ensureIndependentAccountColumn('login_password_salt', "TEXT NOT NULL DEFAULT ''");
 ensureIndependentAccountColumn('login_password_hash', "TEXT NOT NULL DEFAULT ''");
+ensureIndependentAccountColumn('login_security_version', "INTEGER NOT NULL DEFAULT 1");
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS independent_account_password_resets (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ account_id INTEGER,
+ code_hash TEXT NOT NULL DEFAULT '',
+ ip_hash TEXT NOT NULL,
+ attempts INTEGER NOT NULL DEFAULT 0,
+ created_at TEXT NOT NULL,
+ expires_at TEXT NOT NULL,
+ used_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_independent_password_resets_account
+ ON independent_account_password_resets(account_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_independent_password_resets_ip
+ ON independent_account_password_resets(ip_hash, created_at);
+`);
 
 db.exec(`
   CREATE UNIQUE INDEX IF NOT EXISTS idx_independent_accounts_login_username
@@ -7141,11 +7159,17 @@ function independentAccountAuth(req,res,next) {
   if(!Number.isInteger(id)||id<1)
     return res.status(401).json({error:'LOGIN_REQUIRED'});
   const account=db.prepare(`
-    SELECT id,status,archived_at,country,bank_name
+    SELECT id,status,archived_at,country,bank_name,login_security_version
     FROM independent_accounts WHERE id=?
   `).get(id);
   if(!account||account.status!=='active'||account.archived_at)
     return res.status(403).json({error:'ACCOUNT_UNAVAILABLE'});
+  if(Number(req.session.independentAccountSecurityVersion||0)!==Number(account.login_security_version||1)){
+    delete req.session.independentAccountId;
+    delete req.session.independentBankSlug;
+    delete req.session.independentAccountSecurityVersion;
+    return req.session.save(()=>res.status(401).json({error:'LOGIN_REQUIRED'}));
+  }
   req.independentAccountId=id;
   req.independentAccount=account;
   next();
@@ -7177,7 +7201,7 @@ app.post('/api/independent-bank/:slug/login',(req,res)=>{
     if(!username||!password||password.length>200)
       return res.status(401).json({error:'INVALID_LOGIN'});
     const account=db.prepare(`
-      SELECT id,login_password_salt,login_password_hash
+      SELECT id,login_password_salt,login_password_hash,login_security_version
       FROM independent_accounts
       WHERE lower(login_username)=?
         AND lower(country)=lower(?)
@@ -7196,6 +7220,7 @@ app.post('/api/independent-bank/:slug/login',(req,res)=>{
 
       req.session.independentAccountId=account.id;
       req.session.independentBankSlug=req.params.slug;
+      req.session.independentAccountSecurityVersion=Number(account.login_security_version||1);
       req.session.save(saveError=>{
         if(saveError){
           console.error('HOLDER_SESSION_SAVE_FAILED', saveError);
@@ -7207,6 +7232,169 @@ app.post('/api/independent-bank/:slug/login',(req,res)=>{
   } catch(error) {
     console.error(error);
     res.status(500).json({error:'LOGIN_FAILED'});
+  }
+});
+
+const independentResetResponse = {
+  ok:true,
+  message:'If the account is eligible, a recovery code will be sent to its registered email address.'
+};
+
+function independentResetSecret() {
+  const secret = String(process.env.SESSION_SECRET || '').trim();
+  if (secret.length < 32) {
+    throw new Error('SESSION_SECRET_REQUIRED_OR_TOO_SHORT');
+  }
+  return secret;
+}
+
+function independentResetHash(code, resetId) {
+  return crypto.createHmac('sha256', independentResetSecret())
+    .update(String(resetId)+':'+String(code)).digest('hex');
+}
+
+app.post('/api/independent-bank/:slug/password-reset/request', async (req,res)=>{
+  try {
+    const username=String(req.body.username||'').trim().toLowerCase().slice(0,40);
+    const bank=findIndependentBankBySlug(req.params.slug);
+    const account=(bank && username) ? db.prepare(`
+      SELECT id,holder,holder_email
+      FROM independent_accounts
+      WHERE lower(login_username)=?
+        AND lower(country)=lower(?) AND lower(bank_name)=lower(?)
+        AND status='active' AND archived_at IS NULL
+      LIMIT 1
+    `).get(username,bank.country,bank.bank_name) : null;
+
+    const ipHash=crypto.createHmac('sha256',independentResetSecret())
+      .update(String(req.ip||'unknown')).digest('hex');
+
+    const nowMs=Date.now();
+    const recentIp=db.prepare(`
+      SELECT COUNT(*) AS total FROM independent_account_password_resets
+      WHERE ip_hash=? AND created_at>=?
+    `).get(ipHash,new Date(nowMs-15*60*1000).toISOString()).total;
+
+    const recentAccount=account ? db.prepare(`
+      SELECT COUNT(*) AS total FROM independent_account_password_resets
+      WHERE account_id=? AND created_at>=?
+    `).get(account.id,new Date(nowMs-15*60*1000).toISOString()).total : 0;
+
+    const allowed=recentIp<10 && recentAccount<3;
+    const code=account && allowed && account.holder_email
+      ? String(crypto.randomInt(100000,1000000)) : '';
+
+    const insert=db.prepare(`
+      INSERT INTO independent_account_password_resets
+      (account_id,code_hash,ip_hash,created_at,expires_at)
+      VALUES (?,?,?,?,?)
+    `).run(
+      account ? account.id : null,
+      '',
+      ipHash,
+      new Date(nowMs).toISOString(),
+      new Date(nowMs+10*60*1000).toISOString()
+    );
+
+    if(code) {
+      const resetId=Number(insert.lastInsertRowid);
+      db.prepare('UPDATE independent_account_password_resets SET code_hash=? WHERE id=?')
+        .run(independentResetHash(code,resetId),resetId);
+
+      try {
+        await sendApplicationEmail({
+          to:account.holder_email,
+          subject:'Your account recovery code',
+          text:`Your recovery code is ${code}. It expires in 10 minutes. If you did not request this code, ignore this email.`,
+          html:`<p>Your account recovery code is:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p><p>This code expires in 10 minutes. If you did not request it, ignore this email.</p>`
+        });
+      } catch(mailError) {
+        console.error('INDEPENDENT_PASSWORD_RESET_EMAIL_FAILED',mailError.code||mailError.message);
+        db.prepare('UPDATE independent_account_password_resets SET used_at=? WHERE id=?')
+          .run(new Date().toISOString(),resetId);
+      }
+    }
+
+    db.prepare(`
+      DELETE FROM independent_account_password_resets
+      WHERE created_at<?
+    `).run(new Date(nowMs-48*60*60*1000).toISOString());
+
+    return res.json(independentResetResponse);
+  } catch(error) {
+    console.error('INDEPENDENT_PASSWORD_RESET_REQUEST_FAILED',error);
+    return res.json(independentResetResponse);
+  }
+});
+
+app.post('/api/independent-bank/:slug/password-reset/confirm',(req,res)=>{
+  try {
+    const username=String(req.body.username||'').trim().toLowerCase().slice(0,40);
+    const code=String(req.body.code||'').trim();
+    const newPassword=String(req.body.newPassword||'');
+    const confirmPassword=String(req.body.confirmPassword||'');
+
+    if(newPassword.length<8)return res.status(400).json({error:'PASSWORD_TOO_SHORT'});
+    if(newPassword.length>200)return res.status(400).json({error:'PASSWORD_TOO_LONG'});
+    if(newPassword!==confirmPassword)return res.status(400).json({error:'PASSWORD_CONFIRMATION_MISMATCH'});
+    if(!/^\d{6}$/.test(code))return res.status(400).json({error:'RESET_CODE_INVALID'});
+
+    const bank=findIndependentBankBySlug(req.params.slug);
+    if(!bank)return res.status(400).json({error:'RESET_CODE_INVALID'});
+
+    const account=db.prepare(`
+      SELECT id FROM independent_accounts
+      WHERE lower(login_username)=?
+        AND lower(country)=lower(?) AND lower(bank_name)=lower(?)
+        AND status='active' AND archived_at IS NULL
+      LIMIT 1
+    `).get(username,bank.country,bank.bank_name);
+
+    if(!account)return res.status(400).json({error:'RESET_CODE_INVALID'});
+
+    const reset=db.prepare(`
+      SELECT * FROM independent_account_password_resets
+      WHERE account_id=? AND used_at IS NULL AND expires_at>?
+      ORDER BY id DESC LIMIT 1
+    `).get(account.id,new Date().toISOString());
+
+    if(!reset || reset.attempts>=5) {
+      return res.status(400).json({error:'RESET_CODE_INVALID'});
+    }
+
+    const expected=Buffer.from(reset.code_hash,'hex');
+    const actual=Buffer.from(independentResetHash(code,reset.id),'hex');
+    const matches=expected.length===actual.length &&
+      crypto.timingSafeEqual(expected,actual);
+
+    if(!matches) {
+      db.prepare('UPDATE independent_account_password_resets SET attempts=attempts+1 WHERE id=?')
+        .run(reset.id);
+      return res.status(400).json({error:'RESET_CODE_INVALID'});
+    }
+
+    const credentials=independentPasswordCredentials(newPassword);
+    const update=db.transaction(()=>{
+      const changed=db.prepare(`
+        UPDATE independent_accounts
+        SET login_password_salt=?,login_password_hash=?,
+            login_security_version=login_security_version+1
+        WHERE id=? AND status='active' AND archived_at IS NULL
+      `).run(credentials.salt,credentials.hash,account.id);
+      if(changed.changes!==1)throw new Error('PASSWORD_UPDATE_FAILED');
+      db.prepare('UPDATE independent_account_password_resets SET used_at=? WHERE id=?')
+        .run(new Date().toISOString(),reset.id);
+      db.prepare(`
+        UPDATE independent_account_password_resets
+        SET used_at=?
+        WHERE account_id=? AND id<>? AND used_at IS NULL
+      `).run(new Date().toISOString(),account.id,reset.id);
+    });
+    update();
+    res.json({ok:true});
+  } catch(error) {
+    console.error('INDEPENDENT_PASSWORD_RESET_CONFIRM_FAILED',error);
+    res.status(500).json({error:'PASSWORD_UPDATE_FAILED'});
   }
 });
 
@@ -7307,14 +7495,20 @@ app.post('/api/independent-account/change-password',independentAccountAuth,(req,
     const credentials=independentPasswordCredentials(newPassword);
     const result=db.prepare(`
       UPDATE independent_accounts
-      SET login_password_salt=?,login_password_hash=?
+      SET login_password_salt=?,login_password_hash=?,
+          login_security_version=login_security_version+1
       WHERE id=? AND status='active' AND archived_at IS NULL
     `).run(credentials.salt,credentials.hash,req.independentAccountId);
 
     if(result.changes!==1)
       return res.status(409).json({error:'PASSWORD_UPDATE_FAILED'});
 
-    res.json({ok:true});
+    req.session.independentAccountSecurityVersion=
+      Number(req.session.independentAccountSecurityVersion||1)+1;
+    req.session.save(saveError=>{
+      if(saveError)return res.status(500).json({error:'PASSWORD_UPDATE_FAILED'});
+      res.json({ok:true});
+    });
   } catch(error) {
     console.error('INDEPENDENT_ACCOUNT_PASSWORD_CHANGE_FAILED',error);
     res.status(500).json({error:'PASSWORD_UPDATE_FAILED'});
