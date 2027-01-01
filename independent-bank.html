@@ -1486,7 +1486,7 @@ const dynamicTexts={
   iban:'IBAN',bic:'BIC / SWIFT',
   fullName:'Nom complet',email:'Adresse e-mail',phone:'Téléphone',
   address:'Adresse',accountCountry:'Pays du compte',accountReference:'Référence du compte',
-  welcome:'Bienvenue, ',: '
+  welcome:'Bienvenue, '
  },
  it:{
   opening:'Apertura',credit:'Accredito',debit:'Addebito',
@@ -1499,7 +1499,7 @@ const dynamicTexts={
   iban:'IBAN',bic:'BIC / SWIFT',
   fullName:'Nome completo',email:'Indirizzo e-mail',phone:'Telefono',
   address:'Indirizzo',accountCountry:'Paese del conto',accountReference:'Riferimento del conto',
-  welcome:'Benvenuto, ': '
+  welcome:'Benvenuto, '
  },
  en:{
   opening:'Opening',credit:'Credit',debit:'Debit',
@@ -1512,7 +1512,7 @@ const dynamicTexts={
   iban:'IBAN',bic:'BIC / SWIFT',
   fullName:'Full name',email:'Email address',phone:'Phone',
   address:'Address',accountCountry:'Account country',accountReference:'Account reference',
-  welcome:'Welcome, ',: '
+  welcome:'Welcome, '
  }
 };
 function dt(key){
@@ -1593,6 +1593,24 @@ function renderAccount(){
   [dt('accountCountry'),a.country],[dt('bank'),a.bank_name],
   [dt('accountReference'),a.reference]
  ].forEach(([label,value])=>detail($('profileDetails'),label,value));
+
+ const avatar=$('avatar');
+ avatar.textContent=(a.holder||'B').trim().charAt(0).toUpperCase()||'B';
+ avatar.style.overflow='hidden';
+ avatar.style.borderRadius='8px';
+ if(a.holder_photo){
+  const miniPhoto=document.createElement('img');
+  miniPhoto.src=a.holder_photo;
+  miniPhoto.alt='Photo du titulaire';
+  miniPhoto.style.cssText='width:100%;height:100%;object-fit:cover;display:block';
+  avatar.replaceChildren(miniPhoto);
+
+  const profilePhoto=document.createElement('img');
+  profilePhoto.src=a.holder_photo;
+  profilePhoto.alt='Photo du titulaire';
+  profilePhoto.style.cssText='width:120px;height:120px;object-fit:cover;border-radius:8px;display:block;margin-bottom:14px';
+  $('profileDetails').prepend(profilePhoto);
+ }
  renderMovements();
 }
 function renderTransfers(){

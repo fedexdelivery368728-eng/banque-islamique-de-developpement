@@ -1206,6 +1206,13 @@ document.addEventListener('DOMContentLoaded', populateRecipientCountries);
  </p>
  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
   <label>Titulaire<input id="iaHolder" class="input" maxlength="160"></label>
+  <label style="grid-column:1/-1">Photo du titulaire (format carré 4 × 4, facultative)
+   <input id="iaHolderPhoto" class="input" type="file" accept="image/jpeg,image/png,image/webp" onchange="iaPreviewHolderPhoto(event)">
+  </label>
+  <div id="iaHolderPhotoPreview" style="display:none;grid-column:1/-1">
+   <img id="iaHolderPhotoPreviewImage" alt="Aperçu de la photo du titulaire" style="width:120px;height:120px;object-fit:cover;border-radius:8px">
+  </div>
+  <input type="hidden" id="iaHolderPhotoData">
   <label>Email de contact<input id="iaHolderEmail" class="input" type="email" maxlength="200"></label>
   <label>Téléphone de contact<input id="iaHolderPhone" class="input" type="tel" maxlength="40"></label>
   <label style="grid-column:1/-1">Adresse de contact<input id="iaHolderAddress" class="input" maxlength="240"></label>
@@ -4188,6 +4195,59 @@ function iaInitCatalog(){
  country.onchange=fill; bank.onchange=updatePreview; fill();
  $('iaOpened').value=new Date().toISOString().slice(0,10);
 }
+async function iaPreviewHolderPhoto(event){
+ const file=event.target.files?.[0];
+ const dataField=$('iaHolderPhotoData');
+ const preview=$('iaHolderPhotoPreview');
+ const previewImage=$('iaHolderPhotoPreviewImage');
+ dataField.value='';
+ preview.style.display='none';
+ if(!file)return;
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)){
+  event.target.value='';
+  $('iaMessage').textContent='Choisis une image JPG, PNG ou WebP.';
+  return;
+ }
+ try{
+  const source=await new Promise((resolve,reject)=>{
+   const reader=new FileReader();
+   reader.onload=()=>resolve(reader.result);
+   reader.onerror=()=>reject(new Error('Lecture de la photo impossible.'));
+   reader.readAsDataURL(file);
+  });
+  const image=await new Promise((resolve,reject)=>{
+   const img=new Image();
+   img.onload=()=>resolve(img);
+   img.onerror=()=>reject(new Error('Image invalide.'));
+   img.src=source;
+  });
+  const side=Math.min(image.width,image.height);
+  const sx=(image.width-side)/2;
+  const sy=(image.height-side)/2;
+  const canvas=document.createElement('canvas');
+  const context=canvas.getContext('2d');
+  let result='';
+  for(const size of [480,360,280]){
+   canvas.width=size;canvas.height=size;
+   context.clearRect(0,0,size,size);
+   context.drawImage(image,sx,sy,side,side,0,0,size,size);
+   for(const quality of [.72,.60,.48,.36]){
+    result=canvas.toDataURL('image/jpeg',quality);
+    if(result.length<=70000)break;
+   }
+   if(result.length<=70000)break;
+  }
+  if(!result||result.length>70000)throw new Error('Photo trop volumineuse. Choisis une image plus légère.');
+  dataField.value=result;
+  previewImage.src=result;
+  preview.style.display='block';
+ }catch(error){
+  event.target.value='';
+  dataField.value='';
+  preview.style.display='none';
+  $('iaMessage').textContent='Photo : '+error.message;
+ }
+}
 async function iaCreate(){
  try{
   const item=ISSUER_BANK_CATALOG_V1.find(x=>x.country===$('iaCountry').value);
@@ -4201,6 +4261,7 @@ async function iaCreate(){
    holder_phone:$('iaHolderPhone').value,holder_address:$('iaHolderAddress').value,
    country:item.country,bank_name:b.name,bank_address:$('iaBankAddress').value,
    bank_details:bankFields,
+   holder_photo:$('iaHolderPhotoData').value,
    currency:$('iaCurrency').value,opening_balance:$('iaOpening').value,opened_at:$('iaOpened').value
   })});
   $('iaMessage').style.whiteSpace='pre-wrap';
@@ -4212,6 +4273,9 @@ async function iaCreate(){
    '\n\nConservez ce mot de passe maintenant : il ne sera plus affiché.';
   $('iaHolder').value=''; $('iaHolderEmail').value=''; $('iaHolderPhone').value='';
   $('iaHolderAddress').value=''; $('iaOpening').value='0';
+  $('iaHolderPhoto').value=''; $('iaHolderPhotoData').value='';
+  $('iaHolderPhotoPreview').style.display='none';
+  $('iaHolderPhotoPreviewImage').removeAttribute('src');
   renderIndependentBankCoordinateFields(item.country,b.name,{});
   await iaLoad();
  }catch(e){$('iaMessage').textContent='Erreur : '+e.message;}

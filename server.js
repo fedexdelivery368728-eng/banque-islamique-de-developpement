@@ -580,6 +580,7 @@ function ensureIndependentAccountColumn(name,definition){
 ensureIndependentAccountColumn('holder_email',"TEXT NOT NULL DEFAULT ''");
 ensureIndependentAccountColumn('holder_phone',"TEXT NOT NULL DEFAULT ''");
 ensureIndependentAccountColumn('holder_address',"TEXT NOT NULL DEFAULT ''");
+ensureIndependentAccountColumn('holder_photo',"TEXT NOT NULL DEFAULT ''");
 ensureIndependentAccountColumn('swift',"TEXT NOT NULL DEFAULT ''");
 ensureIndependentAccountColumn('iban',"TEXT NOT NULL DEFAULT ''");
 ensureIndependentAccountColumn('rib',"TEXT NOT NULL DEFAULT ''");
@@ -6642,6 +6643,11 @@ app.post('/api/admin/independent-accounts', adminAuth, (req,res)=>{
     const holderEmail=String(req.body.holder_email||'').trim().slice(0,200);
     const holderPhone=String(req.body.holder_phone||'').trim().slice(0,40);
     const holderAddress=String(req.body.holder_address||'').trim().slice(0,240);
+    const holderPhoto=String(req.body.holder_photo||'');
+    if(holderPhoto && (
+      !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(holderPhoto) ||
+      Buffer.byteLength(holderPhoto,'utf8')>75000
+    )) return res.status(400).json({error:'INVALID_HOLDER_PHOTO'});
     const country=String(req.body.country||'').trim().slice(0,100);
     const bank=String(req.body.bank_name||'').trim().slice(0,160);
     const address=String(req.body.bank_address||'').trim().slice(0,240);
@@ -6679,13 +6685,13 @@ app.post('/api/admin/independent-accounts', adminAuth, (req,res)=>{
     const credentials = independentPasswordCredentials(loginPassword);
     const create=db.transaction(()=>{
       const result=db.prepare(`INSERT INTO independent_accounts
-       (holder,holder_email,holder_phone,holder_address,country,bank_name,bank_address,
+       (holder,holder_email,holder_phone,holder_address,holder_photo,country,bank_name,bank_address,
         currency,balance_cents,status,opened_at,bank_transit_number,bank_institution_number,
         bank_account_number,bank_account_bic,bank_account_iban,bank_account_rib,bank_bank_code,
         bank_branch_code,bank_rib_key,login_username,login_password_salt,login_password_hash,
         created_at,updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?, 'active',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-       .run(holder,holderEmail,holderPhone,holderAddress,country,bank,address,currency,opening,opened,
+       VALUES (?,?,?,?,?,?,?,?,?,?, 'active',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+       .run(holder,holderEmail,holderPhone,holderAddress,holderPhoto,country,bank,address,currency,opening,opened,
          bankDetails.transit_number||'',bankDetails.institution_number||'',bankDetails.account_number||'',
          bankDetails.bic||'',bankDetails.iban||'',bankDetails.rib||'',bankDetails.bank_code||'',
          bankDetails.branch_code||'',bankDetails.rib_key||'',loginUsername,
@@ -7033,6 +7039,7 @@ app.get('/api/independent-account/me',independentAccountAuth,(req,res)=>{
       account:{
         reference:safeAccount.reference,
         holder:safeAccount.holder,
+        holder_photo:safeAccount.holder_photo||'',
         holder_email:safeAccount.holder_email,
         holder_phone:safeAccount.holder_phone,
         holder_address:safeAccount.holder_address,
