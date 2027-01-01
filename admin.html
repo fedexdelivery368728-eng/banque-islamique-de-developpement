@@ -1198,6 +1198,53 @@ document.addEventListener('DOMContentLoaded', populateRecipientCountries);
 </section>
 
 
+
+<!-- BID_INDEPENDENT_TRANSFERS_ADMIN_UI_V1 -->
+<section class="card" id="independentTransfersAdminModule" style="margin:18px 0;padding:20px">
+ <h2>Gestion des virements vers et entre comptes indépendants</h2>
+ <p class="muted">Rubrique dédiée aux deux circuits de virements internes. Les opérations sont des simulations enregistrées dans la base BID et ne constituent pas des paiements bancaires réels.</p>
+
+ <section style="margin:16px 0;padding:16px;border:1px solid #d7dfeb;border-radius:10px">
+  <h3>1. Virement compte client BID → compte indépendant</h3>
+  <p class="small muted">Gestion du dossier existant : préparation, transmission au bénéficiaire, validation des conditions et exécution simulée.</p>
+  <div id="iitClientIndependentMount"></div>
+ </section>
+
+ <section style="margin:16px 0;padding:16px;border:1px solid #d7dfeb;border-radius:10px">
+  <h3>2. Virement compte indépendant → compte indépendant</h3>
+  <p class="small muted">Le compte source et le compte destinataire doivent être actifs et utiliser la même devise. Aucun solde n'est modifié lors de la création du dossier.</p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px">
+   <label>Compte indépendant source
+    <select id="iatSource" class="input"><option value="">Chargement des comptes…</option></select>
+   </label>
+   <label>Compte indépendant destinataire
+    <select id="iatDestination" class="input"><option value="">Chargement des comptes…</option></select>
+   </label>
+   <label>Montant
+    <input id="iatAmount" class="input" type="number" min="0.01" step="0.01" placeholder="0.00">
+   </label>
+   <label>Motif du virement
+    <input id="iatReason" class="input" maxlength="500" placeholder="Motif">
+   </label>
+   <label style="grid-column:1/-1">Conditions à examiner
+    <textarea id="iatConditions" class="input" rows="4" maxlength="4000" placeholder="Décrire les conditions du dossier…"></textarea>
+   </label>
+  </div>
+  <p>
+   <button type="button" class="primary" onclick="iaAccountTransferCreate()">Créer le dossier</button>
+   <button type="button" onclick="iaAccountTransferInit()">Actualiser les comptes</button>
+  </p>
+  <div id="iatMessage" class="muted" aria-live="polite"></div>
+  <h3 style="margin-top:20px">Dossiers indépendant → indépendant</h3>
+  <div style="overflow-x:auto">
+   <table style="width:100%;border-collapse:collapse;min-width:900px">
+    <thead><tr><th>Référence / Date</th><th>Compte source</th><th>Compte destinataire</th><th>Montant</th><th>Motif / Conditions</th><th>Statut</th><th>Actions</th></tr></thead>
+    <tbody id="iatRows"><tr><td colspan="7">Chargement…</td></tr></tbody>
+   </table>
+  </div>
+ </section>
+</section>
+
 <!-- BID_INDEPENDENT_ACCOUNTS_UI_V1 -->
 <section class="card" id="independentAccountsModule" style="margin:18px 0;padding:20px">
  <h2>Comptes internes indépendants</h2>
@@ -1232,6 +1279,52 @@ document.addEventListener('DOMContentLoaded', populateRecipientCountries);
   <button type="button" onclick="iaLoad()">Actualiser</button>
  </div>
  <div id="iaMessage" class="muted" aria-live="polite"></div>
+
+ <section id="iitClientIndependentSection" style="margin:22px 0;padding:18px;border:1px solid #d7dfeb;border-radius:12px">
+  <h3>Virements vers comptes indépendants</h3>
+  <p class="small muted">Préparation d'un dossier interne. Aucun solde n'est modifié lors de sa création ou de sa transmission au bénéficiaire.</p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px">
+   <label>Compte client émetteur
+    <select id="iitSource" class="input"><option value="">Chargement des clients…</option></select>
+   </label>
+   <label>Compte indépendant bénéficiaire
+    <select id="iitDestination" class="input"><option value="">Chargement des comptes…</option></select>
+   </label>
+   <label>Montant
+    <input id="iitAmount" class="input" type="number" min="0.01" step="0.01" placeholder="0.00">
+   </label>
+   <label>Motif du virement
+    <input id="iitReason" class="input" maxlength="500" placeholder="Motif">
+   </label>
+   <label>Canal de notification
+    <select id="iitMethod" class="input">
+     <option value="email">Email</option>
+     <option value="sms">SMS</option>
+    </select>
+   </label>
+   <label>Langue du message
+    <select id="iitLanguage" class="input">
+     <option value="fr">Français</option>
+     <option value="en">English</option>
+     <option value="ar">العربية</option>
+    </select>
+   </label>
+   <label style="grid-column:1/-1">Conditions à examiner par le bénéficiaire
+    <textarea id="iitConditions" class="input" rows="4" maxlength="4000" placeholder="Décrire les conditions du dossier…"></textarea>
+   </label>
+  </div>
+  <p><button type="button" class="primary" onclick="iaTransferCreate()">Créer le dossier de virement</button>
+   <button type="button" onclick="iaTransferInit()">Actualiser les listes</button></p>
+  <div id="iitMessage" class="muted" aria-live="polite"></div>
+  <h3 style="margin-top:20px">Dossiers de virements</h3>
+  <div style="overflow-x:auto">
+   <table style="width:100%;border-collapse:collapse">
+    <thead><tr><th>Référence</th><th>Émetteur</th><th>Bénéficiaire</th><th>Montant</th><th>Conditions / statut</th><th>Actions</th></tr></thead>
+    <tbody id="iitRows"><tr><td colspan="6">Chargement…</td></tr></tbody>
+   </table>
+  </div>
+ </section>
+
  <div style="overflow-x:auto">
   <table style="width:100%;border-collapse:collapse">
    <thead><tr><th>Référence interne</th><th>Titulaire</th><th>Banque / pays</th><th>Solde</th><th>État</th><th>Actions</th></tr></thead>
@@ -4280,6 +4373,283 @@ async function iaCreate(){
   await iaLoad();
  }catch(e){$('iaMessage').textContent='Erreur : '+e.message;}
 }
+const iitStatusLabels={
+ preparation:'Préparation',
+ awaiting_conditions:'Transmis au bénéficiaire',
+ conditions_satisfied:'Conditions validées par administration',
+ executed:'Exécuté (simulation)',
+ refused:'Refusé'
+};
+
+async function iaTransferInit(){
+ try{
+  const [users,accounts]=await Promise.all([
+   iaRequest('/api/admin/users'),
+   iaRequest('/api/admin/independent-accounts')
+  ]);
+  const source=$('iitSource'),destination=$('iitDestination');
+  source.innerHTML='<option value="">Choisir un client</option>';
+  users.filter(u=>Number(u.active)===1).forEach(u=>{
+   const option=document.createElement('option');
+   option.value=u.id;
+   option.textContent=`${u.name} — ${u.account_currency||'Devise inconnue'} — ${iaMoney(u.balance_cents,u.account_currency||'')}`;
+   source.appendChild(option);
+  });
+  destination.innerHTML='<option value="">Choisir un compte</option>';
+  (accounts.accounts||[]).filter(a=>a.status==='active').forEach(a=>{
+   const option=document.createElement('option');
+   option.value=a.id;
+   option.textContent=`${a.holder} — ${a.bank_name} — ${a.currency} — ${a.reference}`;
+   destination.appendChild(option);
+  });
+  await iaTransferLoad();
+  $('iitMessage').textContent='Listes actualisées.';
+ }catch(e){
+  $('iitMessage').textContent='Erreur : '+e.message;
+ }
+}
+
+async function iaTransferCreate(){
+ try{
+  const payload={
+   source_user_id:Number($('iitSource').value),
+   destination_independent_account_id:Number($('iitDestination').value),
+   amount:$('iitAmount').value,
+   reason:$('iitReason').value,
+   condition_text:$('iitConditions').value,
+   notification_method:$('iitMethod').value,
+   notification_language:$('iitLanguage').value
+  };
+  if(!payload.source_user_id||!payload.destination_independent_account_id||
+     !payload.amount||!payload.reason.trim()||!payload.condition_text.trim())
+   throw new Error('Complète tous les champs du dossier.');
+  const result=await iaRequest('/api/admin/independent-internal-transfers',{
+   method:'POST',body:JSON.stringify(payload)
+  });
+  $('iitMessage').textContent='Dossier créé : '+result.reference+
+   '. Il est encore en préparation et n’est pas visible par le bénéficiaire.';
+  $('iitAmount').value='';
+  $('iitReason').value='';
+  $('iitConditions').value='';
+  await iaTransferLoad();
+ }catch(e){
+  $('iitMessage').textContent='Création refusée : '+e.message;
+ }
+}
+
+async function iaTransferStatus(id,status){
+ try{
+  const note=prompt('Note interne (facultative) :')||'';
+  await iaRequest(`/api/admin/independent-internal-transfers/${id}/status`,{
+   method:'PATCH',body:JSON.stringify({status,note})
+  });
+  await iaTransferLoad();
+ }catch(e){alert('Changement de statut refusé : '+e.message);}
+}
+
+async function iaTransferExecute(id){
+ if(!confirm('Confirmer l’exécution de cette simulation ? Le solde du client sera débité et celui du compte indépendant crédité dans la base interne.'))return;
+ try{
+  const result=await iaRequest(`/api/admin/independent-internal-transfers/${id}/execute`,{
+   method:'POST',body:JSON.stringify({})
+  });
+  $('iitMessage').textContent='Dossier exécuté : '+result.reference+
+   '. Notification : '+(result.notification?.status||'non précisée')+'.';
+  await iaTransferLoad();
+  await iaLoad();
+ }catch(e){alert('Exécution refusée : '+e.message);}
+}
+
+async function iaTransferLoad(){
+ try{
+  const data=await iaRequest('/api/admin/independent-internal-transfers');
+  const rows=$('iitRows');
+  rows.replaceChildren();
+  if(!data.transfers?.length){
+   rows.innerHTML='<tr><td colspan="6">Aucun dossier de virement.</td></tr>';
+   return;
+  }
+  data.transfers.forEach(t=>{
+   const tr=document.createElement('tr');
+   const sender=t.sender?.name||'—';
+   const beneficiary=t.beneficiary?.holder||'—';
+   const cells=[
+    t.reference,
+    sender,
+    beneficiary,
+    iaMoney(t.amount_cents,t.currency),
+    (iitStatusLabels[t.status]||t.status)+' — '+(t.reason||'')
+   ];
+   cells.forEach(value=>{
+    const td=document.createElement('td');
+    td.textContent=value;
+    tr.appendChild(td);
+   });
+   const actions=document.createElement('td');
+   actions.style.cssText='min-width:190px';
+   const addButton=(label,callback)=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent=label;
+    button.style.margin='2px';
+    button.addEventListener('click',callback);
+    actions.appendChild(button);
+   };
+   if(t.status==='preparation'){
+    addButton('Transmettre au bénéficiaire',()=>iaTransferStatus(t.id,'awaiting_conditions'));
+    addButton('Refuser',()=>iaTransferStatus(t.id,'refused'));
+   }else if(t.status==='awaiting_conditions'){
+    addButton('Conditions validées',()=>iaTransferStatus(t.id,'conditions_satisfied'));
+    addButton('Refuser',()=>iaTransferStatus(t.id,'refused'));
+   }else if(t.status==='conditions_satisfied'){
+    addButton('Exécuter (simulation)',()=>iaTransferExecute(t.id));
+    addButton('Remettre en attente',()=>iaTransferStatus(t.id,'awaiting_conditions'));
+    addButton('Refuser',()=>iaTransferStatus(t.id,'refused'));
+   }
+   tr.appendChild(actions);
+   rows.appendChild(tr);
+  });
+ }catch(e){
+  $('iitRows').innerHTML='<tr><td colspan="6">Erreur : '+esc(e.message)+'</td></tr>';
+ }
+}
+
+
+const iatStatusLabels={
+ preparation:'Préparation',
+ awaiting_conditions:'Transmis / en attente',
+ conditions_satisfied:'Conditions validées',
+ executed:'Exécuté (simulation)',
+ refused:'Refusé'
+};
+
+async function iaAccountTransferInit(){
+ try{
+  const data=await iaRequest('/api/admin/independent-accounts');
+  const accounts=(data.accounts||[]).filter(a=>a.status==='active'&&!a.archived_at);
+  for(const id of ['iatSource','iatDestination']){
+   const select=$(id);
+   select.innerHTML='<option value="">Choisir un compte</option>';
+   accounts.forEach(a=>{
+    const option=document.createElement('option');
+    option.value=a.id;
+    option.textContent=`${a.holder} — ${a.bank_name} — ${a.currency} — ${a.reference}`;
+    select.appendChild(option);
+   });
+  }
+  await iaAccountTransferLoad();
+ }catch(e){
+  $('iatMessage').textContent='Erreur de chargement : '+e.message;
+ }
+}
+
+async function iaAccountTransferCreate(){
+ try{
+  const payload={
+   source_account_id:Number($('iatSource').value),
+   destination_account_id:Number($('iatDestination').value),
+   amount:$('iatAmount').value,
+   reason:$('iatReason').value,
+   condition_text:$('iatConditions').value
+  };
+  if(!payload.source_account_id||!payload.destination_account_id||
+     !payload.amount||!payload.reason.trim()||!payload.condition_text.trim())
+   throw new Error('Complète tous les champs du dossier.');
+  if(payload.source_account_id===payload.destination_account_id)
+   throw new Error('Le compte source et le compte destinataire doivent être différents.');
+
+  const result=await iaRequest('/api/admin/independent-account-transfers',{
+   method:'POST',body:JSON.stringify(payload)
+  });
+  $('iatMessage').textContent='Dossier créé : '+result.reference+
+   '. Aucun solde n’a été modifié.';
+  $('iatAmount').value='';
+  $('iatReason').value='';
+  $('iatConditions').value='';
+  await iaAccountTransferLoad();
+ }catch(e){
+  $('iatMessage').textContent='Création refusée : '+e.message;
+ }
+}
+
+async function iaAccountTransferStatus(id,status){
+ try{
+  const note=prompt('Note interne (facultative) :')||'';
+  await iaRequest(`/api/admin/independent-account-transfers/${id}/status`,{
+   method:'PATCH',body:JSON.stringify({status,note})
+  });
+  await iaAccountTransferLoad();
+ }catch(e){alert('Changement de statut refusé : '+e.message);}
+}
+
+async function iaAccountTransferExecute(id){
+ if(!confirm('Confirmer cette exécution de démonstration ? Le compte indépendant source sera débité et le compte destinataire crédité dans la base interne.'))
+  return;
+ try{
+  const result=await iaRequest(`/api/admin/independent-account-transfers/${id}/execute`,{
+   method:'POST',body:JSON.stringify({})
+  });
+  $('iatMessage').textContent='Dossier exécuté : '+result.reference+
+   '. Débit et crédit enregistrés dans la base interne.';
+  await iaAccountTransferLoad();
+  await iaLoad();
+  await iaAccountTransferInit();
+ }catch(e){alert('Exécution refusée : '+e.message);}
+}
+
+async function iaAccountTransferLoad(){
+ try{
+  const data=await iaRequest('/api/admin/independent-account-transfers');
+  const rows=$('iatRows');
+  rows.replaceChildren();
+  if(!data.transfers?.length){
+   rows.innerHTML='<tr><td colspan="7">Aucun dossier de virement.</td></tr>';
+   return;
+  }
+  data.transfers.forEach(t=>{
+   const tr=document.createElement('tr');
+   const values=[
+    t.reference+' — '+(t.created_at||''),
+    (t.source?.holder||'—')+' — '+(t.source?.reference||''),
+    (t.destination?.holder||'—')+' — '+(t.destination?.reference||''),
+    iaMoney(t.amount_cents,t.currency),
+    (t.reason||'')+' — '+(t.condition_text||''),
+    iatStatusLabels[t.status]||t.status
+   ];
+   values.forEach(value=>{
+    const td=document.createElement('td');
+    td.textContent=value;
+    tr.appendChild(td);
+   });
+   const actions=document.createElement('td');
+   actions.style.minWidth='190px';
+   const addButton=(label,callback)=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent=label;
+    button.style.margin='2px';
+    button.addEventListener('click',callback);
+    actions.appendChild(button);
+   };
+   if(t.status==='preparation'){
+    addButton('Transmettre',()=>iaAccountTransferStatus(t.id,'awaiting_conditions'));
+    addButton('Refuser',()=>iaAccountTransferStatus(t.id,'refused'));
+   }else if(t.status==='awaiting_conditions'){
+    addButton('Conditions validées',()=>iaAccountTransferStatus(t.id,'conditions_satisfied'));
+    addButton('Refuser',()=>iaAccountTransferStatus(t.id,'refused'));
+   }else if(t.status==='conditions_satisfied'){
+    addButton('Exécuter (simulation)',()=>iaAccountTransferExecute(t.id));
+    addButton('Remettre en attente',()=>iaAccountTransferStatus(t.id,'awaiting_conditions'));
+    addButton('Refuser',()=>iaAccountTransferStatus(t.id,'refused'));
+   }
+   tr.appendChild(actions);
+   rows.appendChild(tr);
+  });
+ }catch(e){
+  $('iatRows').innerHTML='<tr><td colspan="7">Erreur : '+esc(e.message)+'</td></tr>';
+ }
+}
+
 async function iaLoad(){
  try{
   const q=encodeURIComponent($('iaSearch')?.value||'');
@@ -4394,8 +4764,14 @@ async function start(){
   await loadStats();
   await loadIncomingTransfers();
   await loadExternalTransfers();
+  const clientIndependentSection=$('iitClientIndependentSection');
+  const clientIndependentMount=$('iitClientIndependentMount');
+  if(clientIndependentSection&&clientIndependentMount)
+    clientIndependentMount.appendChild(clientIndependentSection);
   iaInitCatalog();
   await iaLoad();
+  await iaTransferInit();
+  await iaAccountTransferInit();
 }
 
 

@@ -1145,6 +1145,9 @@ const languageTexts={
   profileSubtitle:'Persönliche Angaben in Ihrer Akte',
   noMovements:'Keine Kontobewegungen erfasst.',
   noTransfers:'Keine Überweisungen zu diesem Konto vorhanden.',
+  noIncoming:'Keine eingehenden Zahlungsaufträge vorhanden.',
+  reasonLabel:'Zahlungsgrund: ',conditionsLabel:'Bedingungen: ',
+  holderPhoto:'Foto des Kontoinhabers',
   noNotifications:'Keine Benachrichtigungen vorhanden.',
   internalReference:' Referenz: '
  },
@@ -1170,6 +1173,9 @@ const languageTexts={
   notice:'Information importante : cet espace est une présentation. Il est officiel et affilié à la banque référencée. Les données sont des enregistrements internes. Aucun dépôt, paiement ou transfert bancaire réel n’est effectué par ce portail.',
   noMovements:'Aucun mouvement enregistré.',
   noTransfers:'Aucun virement associé à ce compte.',
+  noIncoming:'Aucun dossier entrant.',
+  reasonLabel:'Motif : ',conditionsLabel:'Conditions : ',
+  holderPhoto:'Photo du titulaire',
   noNotifications:'Aucune notification enregistrée.',
   internalReference:'Référence: '
  },
@@ -1194,6 +1200,9 @@ const languageTexts={
   profileSubtitle:'Informazioni personali registrate nel tuo fascicolo',
   noMovements:'Nessun movimento registrato.',
   noTransfers:'Nessun bonifico associato a questo conto.',
+  noIncoming:'Nessun ordine di pagamento in entrata.',
+  reasonLabel:'Causale: ',conditionsLabel:'Condizioni: ',
+  holderPhoto:'Foto dell’intestatario',
   noNotifications:'Nessuna notifica registrata.',
   },
  en:{
@@ -1217,6 +1226,9 @@ const languageTexts={
   profileSubtitle:'Personal information recorded in your file',
   noMovements:'No transactions recorded.',
   noTransfers:'No transfers associated with this account.',
+  noIncoming:'No incoming payment orders.',
+  reasonLabel:'Payment reason: ',conditionsLabel:'Conditions: ',
+  holderPhoto:'Account holder photo',
   noNotifications:'No notifications recorded.',
   }
 };
@@ -1276,6 +1288,20 @@ function applyLanguage(lang){
  };
  Object.entries(labels).forEach(([id,v])=>set(id,v));
  set('downloadStatement',t.download);
+
+ const activityTranslations={
+  de:{date:'DATUM',operation:'VORGANG',description:'BESCHREIBUNG',amount:'BETRAG',all:'Alle anzeigen'},
+  fr:{date:'DATE',operation:'OPÉRATION',description:'DESCRIPTION',amount:'MONTANT',all:'Tout afficher'},
+  it:{date:'DATA',operation:'OPERAZIONE',description:'DESCRIZIONE',amount:'IMPORTO',all:'Mostra tutto'},
+  en:{date:'DATE',operation:'TRANSACTION',description:'DESCRIPTION',amount:'AMOUNT',all:'View all'}
+ };
+ const activityText=activityTranslations[lang];
+ const activityHeaders=document.querySelectorAll('#page-home .table-wrap thead th');
+ [activityText.date,activityText.operation,activityText.description,activityText.amount]
+  .forEach((label,i)=>{if(activityHeaders[i])activityHeaders[i].textContent=label;});
+ const activityAll=document.querySelector('#page-home .panel-head .link-button');
+ if(activityAll)activityAll.textContent=activityText.all+' →';
+
  const navLabel=document.querySelector('.nav-label');if(navLabel)navLabel.textContent=t.menu;
  const notice=document.querySelector('.notice');if(notice)notice.textContent=t.notice;
  const headings={
@@ -1345,7 +1371,7 @@ function applyLanguage(lang){
     ['KONTEN & KARTEN','Konten und Karten','Hinterlegte Kontoinformationen · Kartenfunktionen nicht aktiviert'],
     ['AKTIVITÄT','Kontoaktivität','Übersicht der intern erfassten Kontobewegungen'],
     ['ZAHLUNGEN','Zahlungsübersicht','Anzeige der in diesem Bereich erfassten Überweisungen'],
-    ['MITTEILUNGEN','Benachrichtigungen','Informationen zu den gespeicherten Kontobewegungen'],
+    ['MITTEILUNGEN','Benachrichtigungen','Informationen und Benachrichtigungen zu Ihrem Konto'],
     ['DOKUMENTE','Dokumente','Interne Dokumente und Kontoauszüge'],
     ['PROFIL','Persönliches Profil','Ihre in diesem Bereich gespeicherten Angaben']
    ],
@@ -1367,7 +1393,7 @@ function applyLanguage(lang){
    ],
    en:[
     ['ACCOUNTS & CARDS','Accounts and cards','Recorded account details · Card functions are not enabled'],
-    ['ACTIVITY','Account activity','Movements recorded in the  system'],
+    ['ACTIVITY','Account activity','Movements recorded in the system'],
     ['PAYMENTS','Payment overview','View of transfers recorded'],
     ['NOTIFICATIONS','Notifications','Information about recorded account activity'],
     ['DOCUMENTS','Documents','Internal documents and account statements'],
@@ -1379,7 +1405,7 @@ function applyLanguage(lang){
     ['VERMÖGEN','Vermögensübersicht','Hinterlegte Kontoinformationen · Keine Anlagewerte verfügbar'],
     ['AKTIVITÄT','Kontobewegungen','Übersicht der intern erfassten Kontobewegungen'],
     ['ZAHLUNGEN','Zahlungsübersicht','Anzeige der im System erfassten Überweisungen'],
-    ['MITTEILUNGEN','Mitteilungen','Informationen und Meldungen zu Ihrem Datensatz'],
+    ['MITTEILUNGEN','Mitteilungen','Informationen und Benachrichtigungen zu Ihrem Konto'],
     ['DOKUMENTE','Dokumente','Interne Dokumente und Kontoauszüge'],
     ['MEHR','Persönliche Informationen','Ihre in diesem Bereich gespeicherten Angaben']
    ],
@@ -1405,7 +1431,7 @@ function applyLanguage(lang){
     ['PAYMENTS','Payment overview','View of transfers recorded'],
     ['MESSAGES','Messages','Information and alerts related to your record'],
     ['DOCUMENTS','Documents','Internal documents and account statements'],
-    ['MORE','Personal information','Information recorded in your  file']
+    ['MORE','Personal information','Information recorded in your file']
    ]
   }
  };
@@ -1455,7 +1481,7 @@ async function request(url,options={}){
 }
 
 function text(id,value){
- $(id).textContent=value==null||value===''?'Non renseigné':String(value);
+ $(id).textContent=value==null||value===''?dt('notProvided'):String(value);
 }
 function money(cents,currency){
  const locale={de:'de-CH',fr:'fr-CH',it:'it-CH',en:'en-CH'}[currentLanguage]||'fr-CH';
@@ -1513,7 +1539,7 @@ const dynamicTexts={
   iban:'IBAN',bic:'BIC / SWIFT',
   fullName:'Nome completo',email:'Indirizzo e-mail',phone:'Telefono',
   address:'Indirizzo',accountCountry:'Paese del conto',accountReference:'Riferimento del conto',
-  welcome:'Benvenuto, '
+  welcome:'Benvenuto, ',
  },
  en:{
   opening:'Opening',credit:'Credit',debit:'Debit',
@@ -1668,12 +1694,12 @@ function renderAccount(){
  if(a.holder_photo){
   const miniPhoto=document.createElement('img');
   miniPhoto.src=a.holder_photo;
-  miniPhoto.alt='Photo du titulaire';
+  miniPhoto.alt=dt('holderPhoto');
   miniPhoto.style.cssText='width:100%;height:100%;object-fit:cover;display:block';
   avatar.replaceChildren(miniPhoto);
   const profilePhoto=document.createElement('img');
   profilePhoto.src=a.holder_photo;
-  profilePhoto.alt='Photo du titulaire';
+  profilePhoto.alt=dt('holderPhoto');
   profilePhoto.style.cssText='width:120px;height:120px;object-fit:cover;border-radius:8px;display:block;margin-bottom:14px';
   $('profileDetails').prepend(profilePhoto);
  }
@@ -1685,7 +1711,7 @@ function renderTransfers(){
   incoming.replaceChildren();
   const items=portalData.incoming_transfers||[];
   if(!items.length){
-   emptyRow(incoming,6,'Aucun dossier entrant.');
+   emptyRow(incoming,6,dt('noIncoming'));
   }else{
    items.forEach(t=>{
     const tr=document.createElement('tr');
@@ -1695,9 +1721,9 @@ function renderTransfers(){
     cell(tr,money(t.amount_cents,t.currency));
     const detail=cell(tr,'');
     const reason=document.createElement('div');
-    reason.textContent='Motif : '+(t.reason||'—');
+    reason.textContent=dt('reasonLabel')+(t.reason||'—');
     const conditions=document.createElement('small');
-    conditions.textContent='Conditions : '+(t.condition_text||'—');
+    conditions.textContent=dt('conditionsLabel')+(t.condition_text||'—');
     detail.append(reason,conditions);
     const statusCell=cell(tr,'');
     const badge=document.createElement('span');
@@ -1726,20 +1752,54 @@ function renderTransfers(){
 function renderNotifications(){
  const list=$('notificationList');list.replaceChildren();
  const items=portalData.notifications||[];
- if(!items.length){const p=document.createElement('div');p.className='empty';p.textContent=dt('noNotifications');list.appendChild(p);return;}
+ if(!items.length){
+  const p=document.createElement('div');
+  p.className='empty';
+  p.textContent=dt('noNotifications');
+  list.appendChild(p);
+  return;
+ }
+ const translations={
+  de:{
+   'Ouverture du compte':'Kontoeröffnung',
+   'Solde initial':'Eröffnungssaldo',
+   'Crédit enregistré':'Gutschrift erfasst',
+   'Débit enregistré':'Belastung erfasst'
+  },
+  en:{
+   'Ouverture du compte':'Account opening',
+   'Solde initial':'Opening balance',
+   'Crédit enregistré':'Credit recorded',
+   'Débit enregistré':'Debit recorded'
+  },
+  it:{
+   'Ouverture du compte':'Apertura del conto',
+   'Solde initial':'Saldo iniziale',
+   'Crédit enregistré':'Accredito registrato',
+   'Débit enregistré':'Addebito registrato'
+  }
+ };
  items.forEach(n=>{
-  const row=document.createElement('div');row.className='notification';
-  const icon=document.createElement('div');icon.className='notif-icon';icon.textContent=
-   n.type==='incoming'?'⇢':n.type==='message'?'✉':n.type==='transfer'?'⇄':'↕';
+  const row=document.createElement('div');
+  row.className='notification';
+  const icon=document.createElement('div');
+  icon.className='notif-icon';
+  icon.textContent=n.type==='incoming'?'⇢':
+   n.type==='message'?'✉':n.type==='transfer'?'⇄':'↕';
   const body=document.createElement('div');
-  const strong=document.createElement('strong');strong.textContent=n.title;
+  const strong=document.createElement('strong');
   const message=document.createElement('small');
-  const eventDate=n.date ? new Date(n.date) : null;
-  const dateTime=eventDate && !Number.isNaN(eventDate.getTime())
-   ? eventDate.toLocaleString(currentLanguage==='fr'?'fr-FR':currentLanguage==='de'?'de-DE':currentLanguage==='it'?'it-IT':'en-GB',{dateStyle:'medium',timeStyle:'short'})
-   : '';
-  message.textContent=n.message+(dateTime?' · '+dateTime:'');
-  body.append(strong,message);row.append(icon,body);list.appendChild(row);
+  const lang=currentLanguage;
+  const dictionary=translations[lang]||{};
+  const title=String(n.title||'');
+  const description=String(n.message||'')
+   .replace(/\s*[·•]\s*\d{1,2}[./-]\d{1,2}[./-]\d{2,4}(?:,\s*\d{1,2}:\d{2})?\s*$/,'')
+   .trim();
+  strong.textContent=dictionary[title]||title;
+  message.textContent=dictionary[description]||description;
+  body.append(strong,message);
+  row.append(icon,body);
+  list.appendChild(row);
  });
 }
 function setTheme(bankName){
@@ -1758,7 +1818,20 @@ function setTheme(bankName){
  document.body.classList.add(theme);
  text('brandName',bankName||'Espace bancaire');
  text('topBank',bankName||'');
- text('brandMark',mark);
+ const brandMark=$('brandMark');
+ const logoFile=theme==='theme-ubs'?'ubs.svg':
+  theme==='theme-zkb'?'zkb.svg':null;
+ brandMark.replaceChildren();
+ if(logoFile){
+  const logo=document.createElement('img');
+  logo.src='/bank-logos/'+logoFile;
+  logo.alt=bankName+' — logo';
+  logo.style.cssText='display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;padding:3px';
+  logo.onerror=()=>{brandMark.textContent=mark;};
+  brandMark.appendChild(logo);
+ }else{
+  brandMark.textContent=mark;
+ }
  const dashboard=$('dashboard');
  let footer=$('bankCopyright');
  if(!footer){
