@@ -7268,6 +7268,59 @@ app.get('/api/independent-account/me',independentAccountAuth,(req,res)=>{
   }
 });
 
+app.post('/api/independent-account/change-password',independentAccountAuth,(req,res)=>{
+  try {
+    if(req.session.independentBankSlug !==
+       independentBankSlug(req.independentAccount.country,req.independentAccount.bank_name))
+      return res.status(403).json({error:'BANK_PAGE_MISMATCH'});
+
+    const currentPassword=String(req.body.currentPassword||'');
+    const newPassword=String(req.body.newPassword||'');
+    const confirmPassword=String(req.body.confirmPassword||'');
+
+    if(!currentPassword||currentPassword.length>200)
+      return res.status(400).json({error:'CURRENT_PASSWORD_REQUIRED'});
+
+    if(newPassword.length<8)
+      return res.status(400).json({error:'PASSWORD_TOO_SHORT'});
+
+    if(newPassword.length>200)
+      return res.status(400).json({error:'PASSWORD_TOO_LONG'});
+
+    if(newPassword!==confirmPassword)
+      return res.status(400).json({error:'PASSWORD_CONFIRMATION_MISMATCH'});
+
+    if(newPassword===currentPassword)
+      return res.status(400).json({error:'PASSWORD_UNCHANGED'});
+
+    const account=db.prepare(`
+      SELECT login_password_salt,login_password_hash
+      FROM independent_accounts
+      WHERE id=? AND status='active' AND archived_at IS NULL
+    `).get(req.independentAccountId);
+
+    if(!account||!independentPasswordMatches(
+      currentPassword,account.login_password_salt,account.login_password_hash
+    ))
+      return res.status(400).json({error:'CURRENT_PASSWORD_INVALID'});
+
+    const credentials=independentPasswordCredentials(newPassword);
+    const result=db.prepare(`
+      UPDATE independent_accounts
+      SET login_password_salt=?,login_password_hash=?
+      WHERE id=? AND status='active' AND archived_at IS NULL
+    `).run(credentials.salt,credentials.hash,req.independentAccountId);
+
+    if(result.changes!==1)
+      return res.status(409).json({error:'PASSWORD_UPDATE_FAILED'});
+
+    res.json({ok:true});
+  } catch(error) {
+    console.error('INDEPENDENT_ACCOUNT_PASSWORD_CHANGE_FAILED',error);
+    res.status(500).json({error:'PASSWORD_UPDATE_FAILED'});
+  }
+});
+
 app.post('/api/independent-account/logout',(req,res)=>{
   delete req.session.independentAccountId;
   delete req.session.independentBankSlug;

@@ -1109,6 +1109,20 @@ body.theme-zkb .main .page:not(#page-home) .action:hover{
     <div class="page-heading"><div><div class="eyebrow">VOS INFORMATIONS</div><h1>Profil</h1><p>Informations personnelles enregistrées dans votre dossier</p></div></div>
     <div class="panel">
      <div class="details" id="profileDetails"></div>
+     <section class="panel" style="margin-top:20px">
+      <h2 class="card-title" id="changePasswordTitle">Changer mon mot de passe</h2>
+      <form id="changePasswordForm">
+       <label for="currentPassword" id="currentPasswordLabel">Mot de passe actuel</label>
+       <input id="currentPassword" type="password" autocomplete="current-password" maxlength="200" required>
+       <label for="newPassword" id="newPasswordLabel">Nouveau mot de passe</label>
+       <input id="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="200" required>
+       <small id="passwordMinLength">8 caractères minimum.</small>
+       <label for="confirmPassword" id="confirmPasswordLabel">Confirmer le nouveau mot de passe</label>
+       <input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="200" required>
+       <button type="submit" class="primary-button" id="changePasswordButton">Mettre à jour le mot de passe</button>
+       <p id="passwordChangeMessage" role="status" aria-live="polite"></p>
+      </form>
+     </section>
      <p class="small-note">Pour toute correction de vos informations personnelles ou bancaires, contactez l'administration. Les modifications ne sont pas disponibles depuis cet espace.</p>
     </div>
    </section>
@@ -1143,6 +1157,7 @@ const languageTexts={
   documentsTitle:'IHRE DOKUMENTE',documentsSubtitle:'Interne Dokumente für Ihren Bereich',
   download:'Herunterladen',personal:'IHRE ANGABEN',
   profileSubtitle:'Persönliche Angaben in Ihrer Akte',
+  notice:'Unabhängiger Demonstrationsbereich. Keine offizielle Website und keine Zugehörigkeit zur referenzierten Bank. Die angezeigten Daten sind interne Demonstrationsdaten. Es werden keine echten Bankdienstleistungen, Einzahlungen, Zahlungen oder Überweisungen ausgeführt.',
   noMovements:'Keine Kontobewegungen erfasst.',
   noTransfers:'Keine Überweisungen zu diesem Konto vorhanden.',
   noIncoming:'Keine eingehenden Zahlungsaufträge vorhanden.',
@@ -1170,7 +1185,7 @@ const languageTexts={
   documentsTitle:'VOS DOCUMENTS',documentsSubtitle:'Documents disponibles pour votre espace',
   download:'Télécharger',personal:'VOS INFORMATIONS',
   profileSubtitle:'Informations personnelles enregistrées dans votre dossier',
-  notice:'Information importante : cet espace est une présentation. Il est officiel et affilié à la banque référencée. Les données sont des enregistrements internes. Aucun dépôt, paiement ou transfert bancaire réel n’est effectué par ce portail.',
+  notice:'Espace de démonstration indépendant : ce portail n’est ni un site officiel ni un service affilié à la banque référencée. Les données affichées sont des enregistrements internes de démonstration. Aucun service bancaire réel, dépôt, paiement ou virement n’est effectué.',
   noMovements:'Aucun mouvement enregistré.',
   noTransfers:'Aucun virement associé à ce compte.',
   noIncoming:'Aucun dossier entrant.',
@@ -1198,6 +1213,8 @@ const languageTexts={
   documentsTitle:'I TUOI DOCUMENTI',documentsSubtitle:'Documenti ed estratti conto',
   download:'Scarica',personal:'I TUOI DATI',
   profileSubtitle:'Informazioni personali registrate nel tuo fascicolo',
+  notice:'Area dimostrativa indipendente. Non è un sito ufficiale né un servizio affiliato alla banca indicata. I dati visualizzati sono registrazioni interne dimostrative. Non vengono eseguiti servizi bancari reali, depositi, pagamenti o bonifici.',
+  internalReference:'Riferimento interno: ',
   noMovements:'Nessun movimento registrato.',
   noTransfers:'Nessun bonifico associato a questo conto.',
   noIncoming:'Nessun ordine di pagamento in entrata.',
@@ -1224,6 +1241,8 @@ const languageTexts={
   documentsTitle:'YOUR DOCUMENTS',documentsSubtitle:'Your account documents and statements',
   download:'Download',personal:'YOUR INFORMATION',
   profileSubtitle:'Personal information recorded in your file',
+  notice:'Independent demonstration area. This is not an official website and is not affiliated with the referenced bank. Displayed data consists of internal demonstration records. No actual banking services, deposits, payments or transfers are provided.',
+  internalReference:'Internal reference: ',
   noMovements:'No transactions recorded.',
   noTransfers:'No transfers associated with this account.',
   noIncoming:'No incoming payment orders.',
@@ -1471,8 +1490,18 @@ function applyPortalTranslations(lang){
    status:'STATUS',noIncoming:'Keine eingehenden Zahlungsaufträge vorhanden.',
    reasonLabel:'Zahlungsgrund: ',conditionsLabel:'Bedingungen: ',
    document:'Kontoauszug',documentInfo:'PDF-Erstellung · Gespeicherte Daten',
-   documentNote:'Dieser Kontoauszug ist ein Bankdokument, das von der referenzierten Bank ausgestellt und bestätigt wurde. Er dient als Nachweis einer Einzahlung und Zahlung.',
+   documentNote:'Dieses PDF enthält interne Demonstrationsdaten. Es ist kein offizieller Kontoauszug und kein Nachweis einer Einzahlung oder Zahlung.',
    profileNote:'Wenn Sie Ihre persönlichen oder Bankdaten korrigieren möchten, wenden Sie sich bitte an die Verwaltung. Änderungen sind in diesem Bereich nicht möglich.',
+   changePasswordTitle:'Passwort ändern',currentPassword:'Aktuelles Passwort',
+   newPassword:'Neues Passwort',confirmPassword:'Neues Passwort bestätigen',
+   passwordMinLength:'Mindestens 8 Zeichen.',changePasswordButton:'Passwort aktualisieren',
+   passwordChanged:'Ihr Passwort wurde erfolgreich geändert.',
+   passwordCurrentInvalid:'Das aktuelle Passwort ist falsch.',
+   passwordMismatch:'Die neuen Passwörter stimmen nicht überein.',
+   passwordTooShort:'Das neue Passwort muss mindestens 8 Zeichen enthalten.',
+   passwordTooLong:'Das Passwort darf höchstens 200 Zeichen enthalten.',
+   passwordUnchanged:'Bitte wählen Sie ein anderes Passwort.',
+   passwordChangeFailed:'Das Passwort konnte nicht geändert werden.',
    historyAmount:'BETRAG',balanceAfter:'SALDO NACHHER'
   },
   fr:{
@@ -1484,8 +1513,18 @@ function applyPortalTranslations(lang){
    status:'STATUT',noIncoming:'Aucun dossier entrant.',
    reasonLabel:'Motif : ',conditionsLabel:'Conditions : ',
    document:'Relevé',documentInfo:'Génération PDF · Données enregistrées',
-   documentNote:'Ce relevé est un document bancaire, émis et validé par la banque référencée. Il constitue une preuve de dépôt et de paiement.',
+   documentNote:'Ce PDF présente des données internes de démonstration. Il ne constitue ni un relevé bancaire officiel ni une preuve de dépôt ou de paiement.',
    profileNote:'Pour toute correction de vos informations personnelles ou bancaires, contactez l’administration. Les modifications ne sont pas disponibles depuis cet espace.',
+   changePasswordTitle:'Changer mon mot de passe',currentPassword:'Mot de passe actuel',
+   newPassword:'Nouveau mot de passe',confirmPassword:'Confirmer le nouveau mot de passe',
+   passwordMinLength:'8 caractères minimum.',changePasswordButton:'Mettre à jour le mot de passe',
+   passwordChanged:'Votre mot de passe a été modifié avec succès.',
+   passwordCurrentInvalid:'Le mot de passe actuel est incorrect.',
+   passwordMismatch:'Les nouveaux mots de passe ne correspondent pas.',
+   passwordTooShort:'Le nouveau mot de passe doit contenir au moins 8 caractères.',
+   passwordTooLong:'Le mot de passe ne peut pas dépasser 200 caractères.',
+   passwordUnchanged:'Veuillez choisir un mot de passe différent.',
+   passwordChangeFailed:'Impossible de modifier le mot de passe.',
    historyAmount:'MONTANT',balanceAfter:'SOLDE APRÈS'
   },
   it:{
@@ -1497,8 +1536,18 @@ function applyPortalTranslations(lang){
    status:'STATO',noIncoming:'Nessun ordine di pagamento in entrata.',
    reasonLabel:'Causale: ',conditionsLabel:'Condizioni: ',
    document:'Estratto conto',documentInfo:'Generazione PDF · Dati registrati',
-   documentNote:'Questo estratto conto è un documento bancario emesso e convalidato dalla banca indicata. Costituisce una prova di deposito e pagamento.',
+   documentNote:'Questo PDF contiene dati interni dimostrativi. Non è un estratto conto ufficiale né una prova di deposito o pagamento.',
    profileNote:'Per correggere i dati personali o bancari, contatta l’amministrazione. Le modifiche non sono disponibili da questa area.',
+   changePasswordTitle:'Cambia la mia password',currentPassword:'Password attuale',
+   newPassword:'Nuova password',confirmPassword:'Conferma la nuova password',
+   passwordMinLength:'Almeno 8 caratteri.',changePasswordButton:'Aggiorna password',
+   passwordChanged:'La password è stata modificata correttamente.',
+   passwordCurrentInvalid:'La password attuale non è corretta.',
+   passwordMismatch:'Le nuove password non corrispondono.',
+   passwordTooShort:'La nuova password deve contenere almeno 8 caratteri.',
+   passwordTooLong:'La password non può superare 200 caratteri.',
+   passwordUnchanged:'Scegli una password diversa.',
+   passwordChangeFailed:'Impossibile modificare la password.',
    historyAmount:'IMPORTO',balanceAfter:'SALDO SUCCESSIVO'
   },
   en:{
@@ -1510,8 +1559,18 @@ function applyPortalTranslations(lang){
    status:'STATUS',noIncoming:'No incoming payment orders.',
    reasonLabel:'Payment reason: ',conditionsLabel:'Conditions: ',
    document:'Account statement',documentInfo:'PDF generation · Stored data',
-   documentNote:'This statement is a banking document issued and validated by the referenced bank. It constitutes proof of deposit and payment.',
+   documentNote:'This PDF contains internal demonstration data. It is not an official bank statement or proof of deposit or payment.',
    profileNote:'To correct your personal or banking information, please contact the administration. Changes cannot be made from this account.',
+   changePasswordTitle:'Change my password',currentPassword:'Current password',
+   newPassword:'New password',confirmPassword:'Confirm new password',
+   passwordMinLength:'At least 8 characters.',changePasswordButton:'Update password',
+   passwordChanged:'Your password has been changed successfully.',
+   passwordCurrentInvalid:'The current password is incorrect.',
+   passwordMismatch:'The new passwords do not match.',
+   passwordTooShort:'The new password must contain at least 8 characters.',
+   passwordTooLong:'The password cannot exceed 200 characters.',
+   passwordUnchanged:'Please choose a different password.',
+   passwordChangeFailed:'Unable to change the password.',
    historyAmount:'AMOUNT',balanceAfter:'BALANCE AFTER'
   }
  };
@@ -1554,10 +1613,16 @@ function applyPortalTranslations(lang){
  set('#page-documents .document-row small',t.documentInfo);
  set('#page-documents .panel .small-note',t.documentNote);
  set('#page-profile .panel > .small-note',t.profileNote);
+ set('#changePasswordTitle',t.changePasswordTitle);
+ set('#currentPasswordLabel',t.currentPassword);
+ set('#newPasswordLabel',t.newPassword);
+ set('#confirmPasswordLabel',t.confirmPassword);
+ set('#passwordMinLength',t.passwordMinLength);
+ set('#changePasswordButton',t.changePasswordButton);
 }
 
 function chooseInitialLanguage(country){
- const saved=localStorage.getItem('independent-language-'+slug);
+ const saved=localStorage.getItem('bid-independent-language-'+slug);
  if(saved&&languageTexts[saved])return saved;
  const c=String(country||'').toLowerCase();
  if(c.includes('suisse')||c.includes('switzerland')||c.includes('schweiz'))return 'de';
@@ -1624,7 +1689,7 @@ const dynamicTexts={
   iban:'IBAN',bic:'BIC / SWIFT',
   fullName:'Nom complet',email:'Adresse e-mail',phone:'Téléphone',
   address:'Adresse',accountCountry:'Pays du compte',accountReference:'Référence du compte',
-  welcome:'Bienvenue, '
+  welcome:'Bienvenue, ',balanceReference:'Référence interne : '
  },
  it:{
   opening:'Apertura',credit:'Accredito',debit:'Addebito',
@@ -1637,7 +1702,7 @@ const dynamicTexts={
   iban:'IBAN',bic:'BIC / SWIFT',
   fullName:'Nome completo',email:'Indirizzo e-mail',phone:'Telefono',
   address:'Indirizzo',accountCountry:'Paese del conto',accountReference:'Riferimento del conto',
-  welcome:'Benvenuto, ',
+  welcome:'Benvenuto, ',balanceReference:'Riferimento interno: ',
  },
  en:{
   opening:'Opening',credit:'Credit',debit:'Debit',
@@ -1650,7 +1715,7 @@ const dynamicTexts={
   iban:'IBAN',bic:'BIC / SWIFT',
   fullName:'Full name',email:'Email address',phone:'Phone',
   address:'Address',accountCountry:'Account country',accountReference:'Account reference',
-  welcome:'Welcome, '
+  welcome:'Welcome, ',balanceReference:'Internal reference: '
  }
 };
 
@@ -2030,6 +2095,57 @@ $('loginForm').addEventListener('submit',async event=>{
   await loadAccount();
  }catch(e){text('error','Identifiant ou mot de passe incorrect, ou compte indisponible.');}
 });
+$('changePasswordForm').addEventListener('submit',async event=>{
+ event.preventDefault();
+
+ const currentPassword=$('currentPassword').value;
+ const newPassword=$('newPassword').value;
+ const confirmPassword=$('confirmPassword').value;
+ const message=$('passwordChangeMessage');
+ const t={
+  de:{short:'Das neue Passwort muss mindestens 8 Zeichen enthalten.',mismatch:'Die neuen Passwörter stimmen nicht überein.',invalid:'Das aktuelle Passwort ist falsch.',long:'Das Passwort darf höchstens 200 Zeichen enthalten.',same:'Bitte wählen Sie ein anderes Passwort.',failed:'Das Passwort konnte nicht geändert werden.',success:'Ihr Passwort wurde erfolgreich geändert.'},
+  fr:{short:'Le nouveau mot de passe doit contenir au moins 8 caractères.',mismatch:'Les nouveaux mots de passe ne correspondent pas.',invalid:'Le mot de passe actuel est incorrect.',long:'Le mot de passe ne peut pas dépasser 200 caractères.',same:'Veuillez choisir un mot de passe différent.',failed:'Impossible de modifier le mot de passe.',success:'Votre mot de passe a été modifié avec succès.'},
+  it:{short:'La nuova password deve contenere almeno 8 caratteri.',mismatch:'Le nuove password non corrispondono.',invalid:'La password attuale non è corretta.',long:'La password non può superare 200 caratteri.',same:'Scegli una password diversa.',failed:'Impossibile modificare la password.',success:'La password è stata modificata correttamente.'},
+  en:{short:'The new password must contain at least 8 characters.',mismatch:'The new passwords do not match.',invalid:'The current password is incorrect.',long:'The password cannot exceed 200 characters.',same:'Please choose a different password.',failed:'Unable to change the password.',success:'Your password has been changed successfully.'}
+ }[currentLanguage]||{
+  short:'The new password must contain at least 8 characters.',
+  mismatch:'The new passwords do not match.',
+  invalid:'The current password is incorrect.',
+  long:'The password cannot exceed 200 characters.',
+  same:'Please choose a different password.',
+  failed:'Unable to change the password.',
+  success:'Your password has been changed successfully.'
+ };
+
+ message.textContent='';
+ if(newPassword.length<8){message.textContent=t.short;return;}
+ if(newPassword.length>200){message.textContent=t.long;return;}
+ if(newPassword!==confirmPassword){message.textContent=t.mismatch;return;}
+ if(newPassword===currentPassword){message.textContent=t.same;return;}
+
+ const button=$('changePasswordButton');
+ button.disabled=true;
+ try{
+  await request('/api/independent-account/change-password',{
+   method:'POST',
+   body:JSON.stringify({currentPassword,newPassword,confirmPassword})
+  });
+  $('changePasswordForm').reset();
+  message.textContent=t.success;
+ }catch(error){
+  const errors={
+   CURRENT_PASSWORD_INVALID:t.invalid,
+   PASSWORD_TOO_SHORT:t.short,
+   PASSWORD_TOO_LONG:t.long,
+   PASSWORD_CONFIRMATION_MISMATCH:t.mismatch,
+   PASSWORD_UNCHANGED:t.same
+  };
+  message.textContent=errors[error.message]||t.failed;
+ }finally{
+  button.disabled=false;
+ }
+});
+
 $('languageSelect').addEventListener('change',event=>{
  localStorage.setItem('bid-independent-language-'+slug,event.target.value);
  applyLanguage(event.target.value);
