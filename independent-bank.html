@@ -975,6 +975,28 @@ body.theme-zkb .main .page:not(#page-home) .action:hover{
  }
 }
 
+
+.notification-card{
+ align-items:flex-start;
+ padding:18px;
+ margin-bottom:12px;
+ border:1px solid var(--border);
+ border-radius:14px;
+ background:var(--card,transparent);
+}
+.notification-content{flex:1;min-width:0}
+.notification-content>strong{font-size:14px;margin-bottom:12px}
+.notification-details{display:grid;gap:8px}
+.notification-line{font-size:12px;line-height:1.55;color:var(--text)}
+.notification-payment-status{
+ margin-top:5px;
+ padding:9px 11px;
+ border-radius:9px;
+ background:var(--soft);
+ color:var(--muted);
+ font-weight:600;
+}
+
 </style>
 </head>
 <body class="theme-dib">
@@ -2010,8 +2032,10 @@ function renderTransfers(){
  });
 }
 function renderNotifications(){
- const list=$('notificationList');list.replaceChildren();
+ const list=$('notificationList');
+ list.replaceChildren();
  const items=portalData.notifications||[];
+
  if(!items.length){
   const p=document.createElement('div');
   p.className='empty';
@@ -2019,6 +2043,7 @@ function renderNotifications(){
   list.appendChild(p);
   return;
  }
+
  const translations={
   de:{
    'Ouverture du compte':'Kontoeröffnung',
@@ -2039,25 +2064,49 @@ function renderNotifications(){
    'Débit enregistré':'Addebito registrato'
   }
  };
+
  items.forEach(n=>{
-  const row=document.createElement('div');
-  row.className='notification';
+  const row=document.createElement('article');
+  row.className='notification notification-card';
+
   const icon=document.createElement('div');
   icon.className='notif-icon';
   icon.textContent=n.type==='incoming'?'⇢':
    n.type==='message'?'✉':n.type==='transfer'?'⇄':'↕';
+
   const body=document.createElement('div');
+  body.className='notification-content';
+
   const strong=document.createElement('strong');
-  const message=document.createElement('small');
   const lang=currentLanguage;
   const dictionary=translations[lang]||{};
   const title=String(n.title||'');
+  strong.textContent=dictionary[title]||title;
+
   const description=String(n.message||'')
    .replace(/\s*[·•]\s*\d{1,2}[./-]\d{1,2}[./-]\d{2,4}(?:,\s*\d{1,2}:\d{2})?\s*$/,'')
    .trim();
-  strong.textContent=dictionary[title]||title;
-  message.textContent=dictionary[description]||description;
-  body.append(strong,message);
+
+  const formatted=description.replace(
+   /\.\s+(?=(?:Émetteur|Débit|Crédit bénéficiaire|Crédit prévu sur votre compte|Montant débité|Montant المستفيد|Taux indicatif|Motif|Conditions à examiner|Sender|Debited|Credited|Indicative rate|Reason|Conditions)\s*:)/gi,
+   '.\n'
+  );
+
+  const details=document.createElement('div');
+  details.className='notification-details';
+
+  formatted.split(/\n/).filter(Boolean).forEach(line=>{
+   const item=document.createElement('div');
+   item.className='notification-line';
+   item.textContent=line.trim();
+
+   if(/sans confirmation de paiement bancaire|not a bank payment confirmation|not a bank-issued payment confirmation|ليس تأكيد دفع مصرفي/i.test(line)){
+    item.classList.add('notification-payment-status');
+   }
+   details.appendChild(item);
+  });
+
+  body.append(strong,details);
   row.append(icon,body);
   list.appendChild(row);
  });
