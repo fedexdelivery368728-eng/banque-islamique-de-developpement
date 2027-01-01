@@ -1963,6 +1963,7 @@ body:has(#publicHome[style*="display: none"])>header{display:flex}
     <option value="internal">Virement interne</option>
     <option value="interbank">Virement interbancaire</option>
     <option value="international">Virement international</option>
+    <option value="independent">Virement vers un compte indépendant</option>
   </select>
 
   <!-- COMPTE À COMPTE -->
@@ -2037,6 +2038,61 @@ body:has(#publicHome[style*="display: none"])>header{display:flex}
     onclick="submitInternalTransfer()"
   >
     Effectuer le virement
+  </button>
+
+</div>
+
+
+<!-- VIREMENT VERS UN COMPTE INDEPENDANT -->
+<div id="independentTransfer" style="display:none;">
+
+  <p class="notice">
+    Dossier de démonstration soumis à validation administrative.
+    Aucun débit n'est effectué lors de la demande.
+  </p>
+
+  <label for="independentReference">Référence du compte bénéficiaire</label>
+  <input
+    id="independentReference"
+    type="text"
+    maxlength="100"
+    autocomplete="off"
+    placeholder="Référence du compte indépendant"
+  >
+
+  <button
+    class="primary"
+    type="button"
+    onclick="verifyIndependentRecipient()"
+  >
+    Vérifier le bénéficiaire
+  </button>
+
+  <p id="independentRecipientResult" role="status" aria-live="polite"></p>
+
+  <label for="independentAmount">Montant</label>
+  <input
+    id="independentAmount"
+    type="number"
+    min="0.01"
+    step="0.01"
+    placeholder="Montant"
+  >
+
+  <label for="independentReason">Motif du virement</label>
+  <input
+    id="independentReason"
+    type="text"
+    maxlength="500"
+    placeholder="Motif du virement"
+  >
+
+  <button
+    class="primary"
+    type="button"
+    onclick="submitIndependentTransfer()"
+  >
+    Soumettre le dossier
   </button>
 
 </div>
@@ -3096,7 +3152,10 @@ function toggleTransferType(){
       document.getElementById("interbankTransfer"),
 
     international:
-      document.getElementById("internationalTransfer")
+      document.getElementById("internationalTransfer"),
+
+    independent:
+      document.getElementById("independentTransfer")
   };
 
   Object.values(sections).forEach(section=>{
@@ -3111,6 +3170,92 @@ function toggleTransferType(){
 
 }
 
+
+
+async function verifyIndependentRecipient(){
+  const reference=document.getElementById("independentReference").value.trim();
+  const output=document.getElementById("independentRecipientResult");
+  output.textContent="";
+  window.independentTransferRecipient=null;
+
+  if(!reference){
+    output.textContent="Veuillez saisir la référence du compte bénéficiaire.";
+    return;
+  }
+
+  try{
+    const result=await api(
+      "/api/independent-transfer/recipient?reference="+encodeURIComponent(reference)
+    );
+    const recipient=result.recipient;
+    window.independentTransferRecipient=recipient;
+
+    output.textContent=
+      "Bénéficiaire : "+(recipient.holder||"—")+
+      " | Banque : "+(recipient.bank_name||"—")+
+      " | Pays : "+(recipient.country||"—")+
+      " | Devise : "+recipient.currency+
+      " | Référence : "+recipient.reference;
+  }catch(error){
+    output.textContent=
+      error?.error==="CURRENCY_MISMATCH"
+        ? "La devise du compte bénéficiaire ne correspond pas à celle de votre compte."
+        : error?.error==="INDEPENDENT_ACCOUNT_NOT_FOUND"
+          ? "Compte indépendant introuvable ou inactif."
+          : error?.message||"Impossible de vérifier ce bénéficiaire.";
+  }
+}
+
+async function submitIndependentTransfer(){
+  const reference=document.getElementById("independentReference").value.trim();
+  const amount=document.getElementById("independentAmount").value;
+  const reason=document.getElementById("independentReason").value.trim();
+  const recipient=window.independentTransferRecipient;
+
+  if(!recipient || recipient.reference.toUpperCase()!==reference.toUpperCase()){
+    alert("Veuillez d'abord vérifier la référence du bénéficiaire.");
+    return;
+  }
+
+  if(!amount || Number(amount)<=0 || !reason){
+    alert("Veuillez saisir un montant valide et un motif.");
+    return;
+  }
+
+  try{
+    const result=await api("/api/independent-transfer",{
+      method:"POST",
+      body:JSON.stringify({
+        destination_reference:reference,
+        amount,
+        reason
+      })
+    });
+
+    alert(
+      "Votre dossier de virement indépendant a été enregistré.\\n\\n"+
+      "Référence : "+result.reference+
+      "\\nStatut : En préparation, en attente de validation administrative."+
+      "\\n\\nAucun débit n'a été effectué."
+    );
+
+    document.getElementById("independentReference").value="";
+    document.getElementById("independentAmount").value="";
+    document.getElementById("independentReason").value="";
+    document.getElementById("independentRecipientResult").textContent="";
+    window.independentTransferRecipient=null;
+    await load();
+  }catch(error){
+    const messages={
+      INSUFFICIENT_BALANCE:"Solde insuffisant.",
+      CURRENCY_MISMATCH:"La devise du bénéficiaire ne correspond pas à celle de votre compte.",
+      DESTINATION_ACCOUNT_INACTIVE:"Le compte bénéficiaire n'est pas actif.",
+      DESTINATION_ACCOUNT_NOT_FOUND:"Compte bénéficiaire introuvable.",
+      SOURCE_ACCOUNT_INACTIVE:"Votre compte n'est pas actif."
+    };
+    alert(messages[error?.error]||error?.message||"Impossible d'enregistrer le dossier.");
+  }
+}
 
 async function submitAccountTransfer(){
 
