@@ -1457,7 +1457,105 @@ function applyLanguage(lang){
    if(icons[i])icon.textContent=icons[i];
   });
  }
+ applyPortalTranslations(lang);
 }
+
+function applyPortalTranslations(lang){
+ const translations={
+  de:{
+   incoming:'Eingehende Zahlungsaufträge',
+   incomingNote:'An dieses Konto übermittelte Aufträge zur Prüfung. Ihre Anzeige stellt keine Zahlungsbestätigung dar.',
+   outgoing:'Ausgehende Überweisungen',
+   reference:'REFERENZ',sender:'AUFTRAGGEBER',beneficiary:'BEGÜNSTIGTER',
+   date:'DATUM',amount:'BETRAG',reason:'ZAHLUNGSGRUND UND BEDINGUNGEN',
+   status:'STATUS',noIncoming:'Keine eingehenden Zahlungsaufträge vorhanden.',
+   reasonLabel:'Zahlungsgrund: ',conditionsLabel:'Bedingungen: ',
+   document:'Kontoauszug',documentInfo:'PDF-Erstellung · Gespeicherte Daten',
+   documentNote:'Dieser Kontoauszug ist ein Bankdokument, das von der referenzierten Bank ausgestellt und bestätigt wurde. Er dient als Nachweis einer Einzahlung und Zahlung.',
+   profileNote:'Wenn Sie Ihre persönlichen oder Bankdaten korrigieren möchten, wenden Sie sich bitte an die Verwaltung. Änderungen sind in diesem Bereich nicht möglich.',
+   historyAmount:'BETRAG',balanceAfter:'SALDO NACHHER'
+  },
+  fr:{
+   incoming:'Dossiers entrants',
+   incomingNote:'Dossiers transmis à ce compte pour examen. Leur affichage ne constitue pas une confirmation de paiement.',
+   outgoing:'Virements sortants',
+   reference:'RÉFÉRENCE',sender:'ÉMETTEUR',beneficiary:'BÉNÉFICIAIRE',
+   date:'DATE',amount:'MONTANT',reason:'MOTIF ET CONDITIONS',
+   status:'STATUT',noIncoming:'Aucun dossier entrant.',
+   reasonLabel:'Motif : ',conditionsLabel:'Conditions : ',
+   document:'Relevé',documentInfo:'Génération PDF · Données enregistrées',
+   documentNote:'Ce relevé est un document bancaire, émis et validé par la banque référencée. Il constitue une preuve de dépôt et de paiement.',
+   profileNote:'Pour toute correction de vos informations personnelles ou bancaires, contactez l’administration. Les modifications ne sont pas disponibles depuis cet espace.',
+   historyAmount:'MONTANT',balanceAfter:'SOLDE APRÈS'
+  },
+  it:{
+   incoming:'Ordini di pagamento in entrata',
+   incomingNote:'Ordini trasmessi a questo conto per essere esaminati. La loro visualizzazione non costituisce una conferma di pagamento.',
+   outgoing:'Bonifici in uscita',
+   reference:'RIFERIMENTO',sender:'ORDINANTE',beneficiary:'BENEFICIARIO',
+   date:'DATA',amount:'IMPORTO',reason:'CAUSALE E CONDIZIONI',
+   status:'STATO',noIncoming:'Nessun ordine di pagamento in entrata.',
+   reasonLabel:'Causale: ',conditionsLabel:'Condizioni: ',
+   document:'Estratto conto',documentInfo:'Generazione PDF · Dati registrati',
+   documentNote:'Questo estratto conto è un documento bancario emesso e convalidato dalla banca indicata. Costituisce una prova di deposito e pagamento.',
+   profileNote:'Per correggere i dati personali o bancari, contatta l’amministrazione. Le modifiche non sono disponibili da questa area.',
+   historyAmount:'IMPORTO',balanceAfter:'SALDO SUCCESSIVO'
+  },
+  en:{
+   incoming:'Incoming payment orders',
+   incomingNote:'Orders sent to this account for review. Their display does not constitute payment confirmation.',
+   outgoing:'Outgoing transfers',
+   reference:'REFERENCE',sender:'SENDER',beneficiary:'BENEFICIARY',
+   date:'DATE',amount:'AMOUNT',reason:'PURPOSE AND CONDITIONS',
+   status:'STATUS',noIncoming:'No incoming payment orders.',
+   reasonLabel:'Payment reason: ',conditionsLabel:'Conditions: ',
+   document:'Account statement',documentInfo:'PDF generation · Stored data',
+   documentNote:'This statement is a banking document issued and validated by the referenced bank. It constitutes proof of deposit and payment.',
+   profileNote:'To correct your personal or banking information, please contact the administration. Changes cannot be made from this account.',
+   historyAmount:'AMOUNT',balanceAfter:'BALANCE AFTER'
+  }
+ };
+
+ const t=translations[lang]||translations.en;
+ const set=(selector,value)=>{
+  const el=document.querySelector(selector);
+  if(el)el.textContent=value;
+ };
+ const headings=document.querySelectorAll('#page-transfers .card-title');
+ if(headings[0])headings[0].textContent=t.incoming;
+ if(headings[1])headings[1].textContent=t.outgoing;
+
+ set('#page-transfers .small-note',t.incomingNote);
+
+ const incomingTable=document.querySelector('#incomingTransfers');
+ if(incomingTable){
+  const headers=incomingTable.closest('table')?.querySelectorAll('thead th');
+  [t.reference,t.sender,t.date,t.amount,t.reason,t.status].forEach((v,i)=>{
+   if(headers&&headers[i])headers[i].textContent=v;
+  });
+ }
+
+ const outgoingTable=document.querySelector('#allTransfers');
+ if(outgoingTable){
+  const headers=outgoingTable.closest('table')?.querySelectorAll('thead th');
+  [t.reference,t.beneficiary,t.date,t.amount,t.status].forEach((v,i)=>{
+   if(headers&&headers[i])headers[i].textContent=v;
+  });
+ }
+
+ const historyTable=document.querySelector('#allMovements');
+ if(historyTable){
+  const headers=historyTable.closest('table')?.querySelectorAll('thead th');
+  if(headers&&headers[3])headers[3].textContent=t.historyAmount;
+  if(headers&&headers[4])headers[4].textContent=t.balanceAfter;
+ }
+
+ set('#page-documents .document-row strong',t.document);
+ set('#page-documents .document-row small',t.documentInfo);
+ set('#page-documents .panel .small-note',t.documentNote);
+ set('#page-profile .panel > .small-note',t.profileNote);
+}
+
 function chooseInitialLanguage(country){
  const saved=localStorage.getItem('independent-language-'+slug);
  if(saved&&languageTexts[saved])return saved;
@@ -1555,9 +1653,45 @@ const dynamicTexts={
   welcome:'Welcome, '
  }
 };
+
+const portalDynamicTexts={
+ de:{
+  noIncoming:'Keine eingehenden Zahlungsaufträge vorhanden.',
+  reasonLabel:'Zahlungsgrund: ',conditionsLabel:'Bedingungen: ',
+  opened:'Eröffnungsdatum',reference:'Interne Referenz',
+  accountNumber:'Kontonummer',bankCode:'Bankleitzahl',
+  branchCode:'Filialcode',ribKey:'RIB-Schlüssel',
+  transit:'Transitnummer',institution:'Institutionsnummer'
+ },
+ fr:{
+  noIncoming:'Aucun dossier entrant.',
+  reasonLabel:'Motif : ',conditionsLabel:'Conditions : ',
+  opened:'Date d’ouverture',reference:'Référence interne',
+  accountNumber:'Numéro de compte',bankCode:'Code bancaire',
+  branchCode:'Code agence',ribKey:'Clé RIB',
+  transit:'Numéro de transit',institution:'Numéro d’institution'
+ },
+ it:{
+  noIncoming:'Nessun ordine di pagamento in entrata.',
+  reasonLabel:'Causale: ',conditionsLabel:'Condizioni: ',
+  opened:'Data di apertura',reference:'Riferimento interno',
+  accountNumber:'Numero di conto',bankCode:'Codice bancario',
+  branchCode:'Codice filiale',ribKey:'Chiave RIB',
+  transit:'Numero di transito',institution:'Numero istituto'
+ },
+ en:{
+  noIncoming:'No incoming payment orders.',
+  reasonLabel:'Payment reason: ',conditionsLabel:'Conditions: ',
+  opened:'Opening date',reference:'Internal reference',
+  accountNumber:'Account number',bankCode:'Bank code',
+  branchCode:'Branch code',ribKey:'RIB key',
+  transit:'Transit number',institution:'Institution number'
+ }
+};
+
 function dt(key){
  const lang=languageTexts[currentLanguage]?currentLanguage:'fr';
- return dynamicTexts[lang][key]||dynamicTexts.fr[key]||key;
+ return dynamicTexts[lang][key]||portalDynamicTexts[lang]?.[key]||dynamicTexts.fr[key]||portalDynamicTexts.fr[key]||key;
 }
 function emptyRow(tbody,columns,message){
  tbody.replaceChildren();
