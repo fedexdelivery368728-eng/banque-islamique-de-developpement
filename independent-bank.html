@@ -1533,7 +1533,7 @@ function detail(container,label,value){
  div.append(span,strong);container.appendChild(div);
 }
 function renderMovements(){
- const movements=accountData.movements||[];
+ const movements=(accountData.movements||[]).filter(m=>m.kind!=='opening');
  const recent=$('recentMovements'),all=$('allMovements');
  recent.replaceChildren();all.replaceChildren();
  if(!movements.length){
