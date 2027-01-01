@@ -7324,6 +7324,47 @@ CREATE INDEX IF NOT EXISTS idx_ia_transfer_history
  ON independent_account_transfer_history(transfer_id,created_at,id);
 `);
 
+
+/* BID_TRANSFER_CURRENCY_CONVERSION_COLUMNS_V1 */
+function ensureIndependentTransferCurrencyColumns(table) {
+ const allowed = [
+  'independent_internal_transfers',
+  'independent_account_transfers'
+ ];
+ if (!allowed.includes(table)) throw new Error('INVALID_TRANSFER_TABLE');
+
+ const definitions = {
+  source_amount_cents: 'INTEGER',
+  source_currency: 'TEXT',
+  beneficiary_amount_cents: 'INTEGER',
+  beneficiary_currency: 'TEXT',
+  exchange_rate: 'TEXT',
+  exchange_rate_date: 'TEXT',
+  exchange_rate_source: 'TEXT'
+ };
+
+ const columns = db.prepare('PRAGMA table_info(' + table + ')').all();
+ for (const [name, definition] of Object.entries(definitions)) {
+  if (!columns.some(column => column.name === name)) {
+   db.exec('ALTER TABLE ' + table + ' ADD COLUMN ' + name + ' ' + definition);
+  }
+ }
+
+ db.prepare(
+  'UPDATE ' + table + ' SET ' +
+  'source_amount_cents=COALESCE(source_amount_cents,amount_cents),' +
+  'source_currency=COALESCE(source_currency,currency),' +
+  'beneficiary_amount_cents=COALESCE(beneficiary_amount_cents,amount_cents),' +
+  'beneficiary_currency=COALESCE(beneficiary_currency,currency),' +
+  "exchange_rate=COALESCE(exchange_rate,'1')," +
+  "exchange_rate_date=COALESCE(exchange_rate_date,substr(created_at,1,10))," +
+  "exchange_rate_source=COALESCE(exchange_rate_source,'legacy')"
+ ).run();
+}
+
+ensureIndependentTransferCurrencyColumns('independent_internal_transfers');
+ensureIndependentTransferCurrencyColumns('independent_account_transfers');
+
 /* BID_INDEPENDENT_INTERNAL_TRANSFER_ROUTES_V1 */
 
 const independentInternalTransferStatuses = [
@@ -7341,6 +7382,94 @@ const independentInternalTransferTransitions = {
   executed: [],
   refused: []
 };
+
+
+/* BID_INDEPENDENT_TRANSFER_EXCHANGE_SERVICE_V1 */
+async function independentTransferExchangeQuote(sourceCurrency, destinationCurrency, amountCents) {
+  const base = String(sourceCurrency || '').trim().toUpperCase();
+  const quote = String(destinationCurrency || '').trim().toUpperCase();
+
+  if (!/^[A-Z]{3}$/.test(base) || !/^[A-Z]{3}$/.test(quote))
+    throw new Error('ACCOUNT_CURRENCY_MISSING');
+
+  if (!Number.isSafeInteger(amountCents) || amountCents <= 0)
+    throw new Error('INVALID_AMOUNT');
+
+  if (base === quote) {
+    return {
+      source_amount_cents: amountCents,
+      beneficiary_amount_cents: amountCents,
+      source_currency: base,
+      beneficiary_currency: quote,
+      exchange_rate: '1',
+      exchange_rate_date: now().slice(0, 10),
+      exchange_rate_source: 'same_currency'
+    };
+  }
+
+  let response;
+  try {
+    response = await fetch(
+      `https://api.frankfurter.dev/v2/rate/${encodeURIComponent(base)}/${encodeURIComponent(quote)}`,
+      { signal: AbortSignal.timeout(10000) }
+    );
+  } catch (_) {
+    throw new Error('EXCHANGE_RATE_UNAVAILABLE');
+  }
+
+  if (!response.ok) throw new Error('EXCHANGE_RATE_UNAVAILABLE');
+
+  let data;
+  try {
+    data = await response.json();
+  } catch (_) {
+    throw new Error('EXCHANGE_RATE_INVALID');
+  }
+
+  const rate = Number(data.rate);
+  const rateText = String(data.rate);
+
+  const rateDate = String(data.date || '');
+  const parsedRateDate = new Date(`${rateDate}T00:00:00.000Z`);
+  const latestAllowedRateDate = new Date(Date.now() + 86400000)
+    .toISOString().slice(0, 10);
+
+  if (data.base !== base || data.quote !== quote ||
+      !Number.isFinite(rate) || rate <= 0 ||
+      !/^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(rateText) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(rateDate) ||
+      !Number.isFinite(parsedRateDate.getTime()) ||
+      parsedRateDate.toISOString().slice(0, 10) !== rateDate ||
+      rateDate > latestAllowedRateDate) {
+    throw new Error('EXCHANGE_RATE_INVALID');
+  }
+
+  const parts = rateText.toLowerCase().split('e');
+  const decimalParts = parts[0].split('.');
+  const fractionDigits = decimalParts[1] || '';
+  let numerator = BigInt(decimalParts[0] + fractionDigits);
+  let denominator = 10n ** BigInt(fractionDigits.length);
+  const exponent = parts.length > 1 ? Number(parts[1]) : 0;
+
+  if (exponent > 0) numerator *= 10n ** BigInt(exponent);
+  if (exponent < 0) denominator *= 10n ** BigInt(-exponent);
+
+  const scaled = BigInt(amountCents) * numerator;
+  const rounded = (scaled + denominator / 2n) / denominator;
+
+  if (rounded <= 0n || rounded > BigInt(Number.MAX_SAFE_INTEGER))
+    throw new Error('CONVERTED_AMOUNT_OUT_OF_RANGE');
+
+  return {
+    source_amount_cents: amountCents,
+    beneficiary_amount_cents: Number(rounded),
+    source_currency: base,
+    beneficiary_currency: quote,
+    exchange_rate: rateText,
+    exchange_rate_date: data.date,
+    exchange_rate_source: 'Frankfurter API v2'
+  };
+}
 
 function independentTransferSnapshot(row) {
   try { return JSON.parse(row || '{}'); }
@@ -7376,7 +7505,7 @@ app.get('/api/admin/independent-internal-transfers', adminAuth, (req,res)=>{
   }
 });
 
-app.post('/api/admin/independent-internal-transfers', adminAuth, (req,res)=>{
+app.post('/api/admin/independent-internal-transfers', adminAuth, async (req,res)=>{
   const sourceId=Number(req.body.source_user_id);
   const destinationId=Number(req.body.destination_independent_account_id);
   const amountCents=independentMoneyToCents(req.body.amount);
@@ -7418,10 +7547,12 @@ app.post('/api/admin/independent-internal-transfers', adminAuth, (req,res)=>{
 
     if(!/^[A-Z]{3}$/.test(sourceCurrency)||!/^[A-Z]{3}$/.test(destinationCurrency))
       return res.status(409).json({error:'ACCOUNT_CURRENCY_MISSING'});
-    if(sourceCurrency!==destinationCurrency)
-      return res.status(409).json({error:'CURRENCY_MISMATCH'});
     if(Number(source.balance_cents)<amountCents)
       return res.status(409).json({error:'INSUFFICIENT_BALANCE'});
+
+    const exchangeQuote = await independentTransferExchangeQuote(
+      sourceCurrency,destinationCurrency,amountCents
+    );
 
     const senderSnapshot={
       user_id:source.id,
@@ -7471,13 +7602,20 @@ app.post('/api/admin/independent-internal-transfers', adminAuth, (req,res)=>{
         INSERT INTO independent_internal_transfers(
           reference,source_user_id,destination_independent_account_id,
           sender_snapshot_json,beneficiary_snapshot_json,amount_cents,currency,
+          source_amount_cents,source_currency,beneficiary_amount_cents,
+          beneficiary_currency,exchange_rate,exchange_rate_date,exchange_rate_source,
           reason,condition_text,notification_method,notification_language,
           status,created_at,updated_at,created_by
-        ) VALUES(?,?,?,?,?,?,?,?,?,?,?,'preparation',?,?,?)
+        ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'preparation',?,?,?)
       `).run(
         reference,sourceId,destinationId,
         JSON.stringify(senderSnapshot),JSON.stringify(beneficiarySnapshot),
-        amountCents,sourceCurrency,reason,conditionText,method,language,
+        amountCents,sourceCurrency,
+        exchangeQuote.source_amount_cents,exchangeQuote.source_currency,
+        exchangeQuote.beneficiary_amount_cents,exchangeQuote.beneficiary_currency,
+        exchangeQuote.exchange_rate,exchangeQuote.exchange_rate_date,
+        exchangeQuote.exchange_rate_source,
+        reason,conditionText,method,language,
         timestamp,timestamp,req.session.adminId||null
       );
 
@@ -7491,10 +7629,16 @@ app.post('/api/admin/independent-internal-transfers', adminAuth, (req,res)=>{
     });
 
     const id=create.immediate();
-    res.status(201).json({ok:true,id,reference,status:'preparation'});
+    res.status(201).json({
+      ok:true,id,reference,status:'preparation',
+      ...exchangeQuote
+    });
   } catch(error) {
     const known=['SOURCE_ACCOUNT_INACTIVE','DESTINATION_ACCOUNT_INACTIVE',
-      'CURRENCY_CHANGED','INSUFFICIENT_BALANCE'];
+      'CURRENCY_CHANGED','INSUFFICIENT_BALANCE','ACCOUNT_CURRENCY_MISSING',
+      'INVALID_AMOUNT','CONVERTED_AMOUNT_OUT_OF_RANGE'];
+    if(['EXCHANGE_RATE_UNAVAILABLE','EXCHANGE_RATE_INVALID'].includes(error.message))
+      return res.status(503).json({error:error.message});
     if(known.includes(error.message))
       return res.status(409).json({error:error.message});
     console.error('INDEPENDENT_INTERNAL_TRANSFER_CREATE_FAILED',error);
@@ -7540,15 +7684,20 @@ app.patch('/api/admin/independent-internal-transfers/:id/status', adminAuth, (re
       // Première transmission : création d'un message dans le portail bénéficiaire.
       if(transfer.status==='preparation'&&nextStatus==='awaiting_conditions'){
         const beneficiary=independentTransferSnapshot(transfer.beneficiary_snapshot_json);
-        const amount=(Number(transfer.amount_cents)/100).toFixed(2);
+        const sourceAmount=(Number(transfer.source_amount_cents??transfer.amount_cents)/100).toFixed(2);
+        const sourceCurrency=transfer.source_currency||transfer.currency;
+        const beneficiaryAmount=(Number(transfer.beneficiary_amount_cents??transfer.amount_cents)/100).toFixed(2);
+        const beneficiaryCurrency=transfer.beneficiary_currency||transfer.currency;
+        const rate=transfer.exchange_rate||'1';
+        const rateDate=transfer.exchange_rate_date||'—';
         const language=transfer.notification_language||'fr';
         const title=language==='en'?'New incoming transfer dossier':
           language==='ar'?'ملف تحويل وارد جديد':'Nouveau dossier de virement entrant';
         const body=language==='en'
-          ? `Dossier ${transfer.reference}. Sender: ${independentTransferSnapshot(transfer.sender_snapshot_json).name||'—'}. Amount: ${amount} ${transfer.currency}. Reason: ${transfer.reason}. Conditions: ${transfer.condition_text}. This is a demonstration record, not a bank payment confirmation.`
+          ? `Dossier ${transfer.reference}. Sender: ${independentTransferSnapshot(transfer.sender_snapshot_json).name||'—'}. Debited: ${sourceAmount} ${sourceCurrency}. Credited: ${beneficiaryAmount} ${beneficiaryCurrency}. Indicative rate: ${rate} (${rateDate}). Reason: ${transfer.reason}. Conditions: ${transfer.condition_text}. This is a demonstration record, not a bank payment confirmation.`
           : language==='ar'
-          ? `الملف ${transfer.reference}. المرسل: ${independentTransferSnapshot(transfer.sender_snapshot_json).name||'—'}. المبلغ: ${amount} ${transfer.currency}. السبب: ${transfer.reason}. الشروط: ${transfer.condition_text}. هذا سجل تجريبي وليس تأكيد دفع مصرفي.`
-          : `Dossier ${transfer.reference}. Émetteur : ${independentTransferSnapshot(transfer.sender_snapshot_json).name||'—'}. Montant : ${amount} ${transfer.currency}. Motif : ${transfer.reason}. Conditions à examiner : ${transfer.condition_text}. Dossier de démonstration, sans confirmation de paiement bancaire.`;
+          ? `الملف ${transfer.reference}. المرسل: ${independentTransferSnapshot(transfer.sender_snapshot_json).name||'—'}. المبلغ المخصوم: ${sourceAmount} ${sourceCurrency}. المبلغ المستفيد: ${beneficiaryAmount} ${beneficiaryCurrency}. سعر الصرف الاسترشادي: ${rate} (${rateDate}). السبب: ${transfer.reason}. الشروط: ${transfer.condition_text}. هذا سجل تجريبي وليس تأكيد دفع مصرفي.`
+          : `Dossier ${transfer.reference}. Émetteur : ${independentTransferSnapshot(transfer.sender_snapshot_json).name||'—'}. Débit : ${sourceAmount} ${sourceCurrency}. Crédit bénéficiaire : ${beneficiaryAmount} ${beneficiaryCurrency}. Taux indicatif : ${rate} (${rateDate}). Motif : ${transfer.reason}. Conditions à examiner : ${transfer.condition_text}. Dossier de démonstration, sans confirmation de paiement bancaire.`;
 
         db.prepare(`
           INSERT INTO independent_account_messages(
@@ -7600,29 +7749,35 @@ app.post('/api/admin/independent-internal-transfers/:id/execute', adminAuth, asy
       if(!source||Number(source.active)!==1) throw new Error('SOURCE_ACCOUNT_INACTIVE');
       if(!destination||destination.status!=='active') throw new Error('DESTINATION_ACCOUNT_INACTIVE');
 
-      const currency=String(transfer.currency||'').toUpperCase();
-      if(!/^[A-Z]{3}$/.test(currency)||
-         String(source.account_currency||'').toUpperCase()!==currency||
-         String(destination.currency||'').toUpperCase()!==currency)
-        throw new Error('CURRENCY_MISMATCH');
+      const sourceCurrency=String(transfer.source_currency||transfer.currency||'').toUpperCase();
+      const beneficiaryCurrency=String(transfer.beneficiary_currency||transfer.currency||'').toUpperCase();
+      const sourceAmount=Number(transfer.source_amount_cents ?? transfer.amount_cents);
+      const beneficiaryAmount=Number(transfer.beneficiary_amount_cents ?? transfer.amount_cents);
 
-      const amount=Number(transfer.amount_cents);
-      if(!Number.isSafeInteger(amount)||amount<=0) throw new Error('INVALID_AMOUNT');
+      if(!/^[A-Z]{3}$/.test(sourceCurrency)||
+         !/^[A-Z]{3}$/.test(beneficiaryCurrency)||
+         String(source.account_currency||'').toUpperCase()!==sourceCurrency||
+         String(destination.currency||'').toUpperCase()!==beneficiaryCurrency)
+        throw new Error('CURRENCY_CHANGED');
+
+      if(!Number.isSafeInteger(sourceAmount)||sourceAmount<=0||
+         !Number.isSafeInteger(beneficiaryAmount)||beneficiaryAmount<=0)
+        throw new Error('INVALID_AMOUNT');
 
       const timestamp=now();
       const debit=db.prepare(`
         UPDATE users SET balance_cents=balance_cents-?
         WHERE id=? AND active=1 AND account_currency=? AND balance_cents>=?
-      `).run(amount,source.id,currency,amount);
+      `).run(sourceAmount,source.id,sourceCurrency,sourceAmount);
 
       if(debit.changes!==1) throw new Error('INSUFFICIENT_BALANCE');
 
-      const newSourceBalance=Number(source.balance_cents)-amount;
+      const newSourceBalance=Number(source.balance_cents)-sourceAmount;
       const credit=db.prepare(`
         UPDATE independent_accounts
         SET balance_cents=balance_cents+?,updated_at=?
         WHERE id=? AND status='active' AND archived_at IS NULL AND currency=?
-      `).run(amount,timestamp,destination.id,currency);
+      `).run(beneficiaryAmount,timestamp,destination.id,beneficiaryCurrency);
 
       if(credit.changes!==1) throw new Error('DESTINATION_ACCOUNT_INACTIVE');
 
@@ -7634,22 +7789,24 @@ app.post('/api/admin/independent-internal-transfers/:id/execute', adminAuth, asy
         INSERT INTO transactions(user_id,kind,label,amount_cents,balance_after_cents,created_at)
         VALUES(?,'debit',?,?,?,?)
       `).run(source.id,'Virement vers compte indépendant #'+transfer.reference,
-        -amount,newSourceBalance,timestamp);
+        -sourceAmount,newSourceBalance,timestamp);
 
       db.prepare(`
         INSERT INTO independent_account_movements(
           account_id,kind,amount_cents,description,balance_after_cents,created_at,created_by
         ) VALUES(?,'credit',?,?,?,?,?)
-      `).run(destination.id,amount,
+      `).run(destination.id,beneficiaryAmount,
         'Crédit reçu — virement BID #'+transfer.reference,
         Number(updatedDestination.balance_cents),timestamp,req.session.adminId||null);
 
       const language=transfer.notification_language;
+      const rate=transfer.exchange_rate||'1';
+      const rateDate=transfer.exchange_rate_date||'—';
       const messageBody=language==='en'
-        ? `A transfer dossier ${transfer.reference} has been executed. Amount: ${(amount/100).toFixed(2)} ${currency}. Reason: ${transfer.reason}. Demonstration record only; not a bank-issued payment confirmation.`
+        ? `Transfer dossier ${transfer.reference} executed. Debited: ${(sourceAmount/100).toFixed(2)} ${sourceCurrency}. Credited to your account: ${(beneficiaryAmount/100).toFixed(2)} ${beneficiaryCurrency}. Indicative rate: ${rate} (${rateDate}). Reason: ${transfer.reason}. Demonstration record only; not a bank-issued payment confirmation.`
         : language==='ar'
-        ? `تم تنفيذ ملف التحويل ${transfer.reference}. المبلغ: ${(amount/100).toFixed(2)} ${currency}. السبب: ${transfer.reason}. سجل تجريبي فقط وليس تأكيد دفع مصرفي.`
-        : `Le dossier de virement ${transfer.reference} a été exécuté. Montant : ${(amount/100).toFixed(2)} ${currency}. Motif : ${transfer.reason}. Enregistrement de démonstration uniquement, sans confirmation de paiement bancaire.`;
+        ? `تم تنفيذ ملف التحويل ${transfer.reference}. المبلغ المخصوم: ${(sourceAmount/100).toFixed(2)} ${sourceCurrency}. المبلغ المضاف إلى حسابك: ${(beneficiaryAmount/100).toFixed(2)} ${beneficiaryCurrency}. سعر الصرف الاسترشادي: ${rate} (${rateDate}). سجل تجريبي فقط وليس تأكيد دفع مصرفي.`
+        : `Le dossier ${transfer.reference} a été exécuté. Débit émetteur : ${(sourceAmount/100).toFixed(2)} ${sourceCurrency}. Crédit sur votre compte : ${(beneficiaryAmount/100).toFixed(2)} ${beneficiaryCurrency}. Taux indicatif : ${rate} (${rateDate}). Motif : ${transfer.reason}. Démonstration uniquement, sans confirmation de paiement bancaire.`;
 
       const messageTitle=language==='en'?'Transfer dossier executed':
         language==='ar'?'تم تنفيذ ملف التحويل':'Dossier de virement exécuté';
@@ -7676,8 +7833,15 @@ app.post('/api/admin/independent-internal-transfers/:id/execute', adminAuth, asy
 
       return {
         reference:transfer.reference,
-        amount_cents:amount,
-        currency,
+        amount_cents:beneficiaryAmount,
+        currency:beneficiaryCurrency,
+        source_amount_cents:sourceAmount,
+        source_currency:sourceCurrency,
+        beneficiary_amount_cents:beneficiaryAmount,
+        beneficiary_currency:beneficiaryCurrency,
+        exchange_rate:transfer.exchange_rate||'1',
+        exchange_rate_date:transfer.exchange_rate_date||null,
+        exchange_rate_source:transfer.exchange_rate_source||'legacy',
         email:destination.holder_email||'',
         phone:destination.holder_phone||'',
         method:transfer.notification_method,
@@ -7719,12 +7883,19 @@ app.post('/api/admin/independent-internal-transfers/:id/execute', adminAuth, asy
       status:'executed',
       amount_cents:result.amount_cents,
       currency:result.currency,
+      source_amount_cents:result.source_amount_cents,
+      source_currency:result.source_currency,
+      beneficiary_amount_cents:result.beneficiary_amount_cents,
+      beneficiary_currency:result.beneficiary_currency,
+      exchange_rate:result.exchange_rate,
+      exchange_rate_date:result.exchange_rate_date,
+      exchange_rate_source:result.exchange_rate_source,
       notification
     });
   } catch(error) {
     if(error.message==='TRANSFER_NOT_FOUND') return res.status(404).json({error:error.message});
     if(['CONDITIONS_NOT_SATISFIED','SOURCE_ACCOUNT_INACTIVE',
-        'DESTINATION_ACCOUNT_INACTIVE','CURRENCY_MISMATCH',
+        'DESTINATION_ACCOUNT_INACTIVE','CURRENCY_CHANGED',
         'INSUFFICIENT_BALANCE','TRANSFER_ALREADY_PROCESSED',
         'INVALID_AMOUNT'].includes(error.message))
       return res.status(409).json({error:error.message});
@@ -7777,7 +7948,7 @@ app.get('/api/admin/independent-account-transfers', adminAuth, (req,res)=>{
  }
 });
 
-app.post('/api/admin/independent-account-transfers', adminAuth, (req,res)=>{
+app.post('/api/admin/independent-account-transfers', adminAuth, async (req,res)=>{
  const sourceId=Number(req.body.source_account_id);
  const destinationId=Number(req.body.destination_account_id);
  const amountCents=independentMoneyToCents(req.body.amount);
@@ -7810,13 +7981,17 @@ app.post('/api/admin/independent-account-transfers', adminAuth, (req,res)=>{
   if(destination.status!=='active'||destination.archived_at)
    return res.status(409).json({error:'DESTINATION_ACCOUNT_INACTIVE'});
 
-  const currency=String(source.currency||'').trim().toUpperCase();
+  const sourceCurrency=String(source.currency||'').trim().toUpperCase();
   const destinationCurrency=String(destination.currency||'').trim().toUpperCase();
 
-  if(!/^[A-Z]{3}$/.test(currency)||currency!==destinationCurrency)
-   return res.status(409).json({error:'CURRENCY_MISMATCH'});
+  if(!/^[A-Z]{3}$/.test(sourceCurrency)||! /^[A-Z]{3}$/.test(destinationCurrency))
+   return res.status(409).json({error:'ACCOUNT_CURRENCY_MISSING'});
   if(Number(source.balance_cents)<amountCents)
    return res.status(409).json({error:'INSUFFICIENT_BALANCE'});
+
+  const exchangeQuote=await independentTransferExchangeQuote(
+   sourceCurrency,destinationCurrency,amountCents
+  );
 
   const timestamp=now();
   const reference='BID-IND-'+timestamp.slice(0,4)+'-'+
@@ -7836,9 +8011,9 @@ app.post('/api/admin/independent-account-transfers', adminAuth, (req,res)=>{
     throw new Error('SOURCE_ACCOUNT_INACTIVE');
    if(!currentDestination||currentDestination.status!=='active'||currentDestination.archived_at)
     throw new Error('DESTINATION_ACCOUNT_INACTIVE');
-   if(String(currentSource.currency||'').toUpperCase()!==currency||
-      String(currentDestination.currency||'').toUpperCase()!==currency)
-    throw new Error('CURRENCY_MISMATCH');
+   if(String(currentSource.currency||'').toUpperCase()!==sourceCurrency||
+      String(currentDestination.currency||'').toUpperCase()!==destinationCurrency)
+    throw new Error('CURRENCY_CHANGED');
    if(Number(currentSource.balance_cents)<amountCents)
     throw new Error('INSUFFICIENT_BALANCE');
 
@@ -7846,23 +8021,29 @@ app.post('/api/admin/independent-account-transfers', adminAuth, (req,res)=>{
     INSERT INTO independent_account_transfers(
      reference,source_account_id,destination_account_id,
      source_snapshot_json,destination_snapshot_json,
-     amount_cents,currency,reason,condition_text,status,
+     amount_cents,currency,source_amount_cents,source_currency,
+     beneficiary_amount_cents,beneficiary_currency,exchange_rate,
+     exchange_rate_date,exchange_rate_source,reason,condition_text,status,
      created_at,updated_at,created_by
-    ) VALUES(?,?,?,?,?,?,?,?,?,'preparation',?,?,?)
+    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'preparation',?,?,?)
    `).run(
     reference,sourceId,destinationId,
     JSON.stringify({
      account_id:source.id,reference:source.reference,
      holder:source.holder,country:source.country,
-     bank_name:source.bank_name,currency
+     bank_name:source.bank_name,currency:sourceCurrency
     }),
     JSON.stringify({
      account_id:destination.id,reference:destination.reference,
      holder:destination.holder,country:destination.country,
-     bank_name:destination.bank_name,currency
+     bank_name:destination.bank_name,currency:destinationCurrency
     }),
-    amountCents,currency,reason,conditionText,
-    timestamp,timestamp,req.session.adminId||null
+    amountCents,sourceCurrency,
+    exchangeQuote.source_amount_cents,exchangeQuote.source_currency,
+    exchangeQuote.beneficiary_amount_cents,exchangeQuote.beneficiary_currency,
+    exchangeQuote.exchange_rate,exchangeQuote.exchange_rate_date,
+    exchangeQuote.exchange_rate_source,
+    reason,conditionText,timestamp,timestamp,req.session.adminId||null
    );
 
    db.prepare(`
@@ -7875,10 +8056,17 @@ app.post('/api/admin/independent-account-transfers', adminAuth, (req,res)=>{
   });
 
   const id=create.immediate();
-  res.status(201).json({ok:true,id,reference,status:'preparation'});
+  res.status(201).json({
+   ok:true,id,reference,status:'preparation',
+   ...exchangeQuote
+  });
  } catch(error) {
+  if(['EXCHANGE_RATE_UNAVAILABLE','EXCHANGE_RATE_INVALID'].includes(error.message))
+   return res.status(503).json({error:error.message});
   if(['SOURCE_ACCOUNT_INACTIVE','DESTINATION_ACCOUNT_INACTIVE',
-      'CURRENCY_MISMATCH','INSUFFICIENT_BALANCE'].includes(error.message))
+      'CURRENCY_CHANGED','ACCOUNT_CURRENCY_MISSING',
+      'CONVERTED_AMOUNT_OUT_OF_RANGE','INSUFFICIENT_BALANCE',
+      'INVALID_AMOUNT'].includes(error.message))
    return res.status(409).json({error:error.message});
   console.error('INDEPENDENT_ACCOUNT_TRANSFER_CREATE_FAILED',error);
   res.status(500).json({error:'TRANSFER_CREATE_FAILED'});
@@ -7924,7 +8112,11 @@ app.patch('/api/admin/independent-account-transfers/:id/status', adminAuth, (req
      transfer.source_snapshot_json
     );
     const messageTitle='Nouveau virement interne à examiner';
-    const messageBody=`Le dossier ${transfer.reference} vous est destiné. Émetteur : ${sourceSnapshot.holder||'Compte indépendant'}. Montant : ${(Number(transfer.amount_cents)/100).toFixed(2)} ${transfer.currency}. Veuillez consulter les conditions du dossier. Cette notification concerne une démonstration interne et ne constitue pas une confirmation de paiement bancaire.`;
+    const sourceAmount=(Number(transfer.source_amount_cents??transfer.amount_cents)/100).toFixed(2);
+    const sourceCurrency=transfer.source_currency||transfer.currency;
+    const beneficiaryAmount=(Number(transfer.beneficiary_amount_cents??transfer.amount_cents)/100).toFixed(2);
+    const beneficiaryCurrency=transfer.beneficiary_currency||transfer.currency;
+    const messageBody=`Le dossier ${transfer.reference} vous est destiné. Émetteur : ${sourceSnapshot.holder||'Compte indépendant'}. Débit émetteur : ${sourceAmount} ${sourceCurrency}. Crédit prévu sur votre compte : ${beneficiaryAmount} ${beneficiaryCurrency}. Taux indicatif : ${transfer.exchange_rate||'1'} (${transfer.exchange_rate_date||'—'}). Veuillez consulter les conditions du dossier. Cette notification concerne une démonstration interne et ne constitue pas une confirmation de paiement bancaire.`;
 
     db.prepare(`
      INSERT INTO independent_account_messages(
@@ -7932,7 +8124,7 @@ app.patch('/api/admin/independent-account-transfers/:id/status', adminAuth, (req
      ) VALUES(?,?,?,?,'fr',?)
     `).run(
      transfer.destination_account_id,
-     null,
+     id,
      messageTitle,
      messageBody,
      timestamp
@@ -7980,14 +8172,18 @@ app.post('/api/admin/independent-account-transfers/:id/execute', adminAuth, (req
    if(!destination||destination.status!=='active'||destination.archived_at)
     throw new Error('DESTINATION_ACCOUNT_INACTIVE');
 
-   const currency=String(transfer.currency||'').toUpperCase();
-   const amount=Number(transfer.amount_cents);
+   const sourceCurrency=String(transfer.source_currency||transfer.currency||'').toUpperCase();
+   const beneficiaryCurrency=String(transfer.beneficiary_currency||transfer.currency||'').toUpperCase();
+   const sourceAmount=Number(transfer.source_amount_cents ?? transfer.amount_cents);
+   const beneficiaryAmount=Number(transfer.beneficiary_amount_cents ?? transfer.amount_cents);
 
-   if(!/^[A-Z]{3}$/.test(currency)||
-      String(source.currency||'').toUpperCase()!==currency||
-      String(destination.currency||'').toUpperCase()!==currency)
-    throw new Error('CURRENCY_MISMATCH');
-   if(!Number.isSafeInteger(amount)||amount<=0)
+   if(!/^[A-Z]{3}$/.test(sourceCurrency)||
+      !/^[A-Z]{3}$/.test(beneficiaryCurrency)||
+      String(source.currency||'').toUpperCase()!==sourceCurrency||
+      String(destination.currency||'').toUpperCase()!==beneficiaryCurrency)
+    throw new Error('CURRENCY_CHANGED');
+   if(!Number.isSafeInteger(sourceAmount)||sourceAmount<=0||
+      !Number.isSafeInteger(beneficiaryAmount)||beneficiaryAmount<=0)
     throw new Error('INVALID_AMOUNT');
 
    const timestamp=now();
@@ -7997,7 +8193,7 @@ app.post('/api/admin/independent-account-transfers/:id/execute', adminAuth, (req
     SET balance_cents=balance_cents-?,updated_at=?
     WHERE id=? AND status='active' AND archived_at IS NULL
       AND currency=? AND balance_cents>=?
-   `).run(amount,timestamp,source.id,currency,amount);
+   `).run(sourceAmount,timestamp,source.id,sourceCurrency,sourceAmount);
 
    if(debit.changes!==1) throw new Error('INSUFFICIENT_BALANCE');
 
@@ -8006,7 +8202,7 @@ app.post('/api/admin/independent-account-transfers/:id/execute', adminAuth, (req
     SET balance_cents=balance_cents+?,updated_at=?
     WHERE id=? AND status='active' AND archived_at IS NULL
       AND currency=?
-   `).run(amount,timestamp,destination.id,currency);
+   `).run(beneficiaryAmount,timestamp,destination.id,beneficiaryCurrency);
 
    if(credit.changes!==1) throw new Error('DESTINATION_ACCOUNT_INACTIVE');
 
@@ -8022,7 +8218,7 @@ app.post('/api/admin/independent-account-transfers/:id/execute', adminAuth, (req
      account_id,kind,amount_cents,description,balance_after_cents,created_at,created_by
     ) VALUES(?,'debit',?,?,?,?,?)
    `).run(
-    source.id,amount,'Virement sortant BID — '+transfer.reference,
+    source.id,sourceAmount,'Virement sortant BID — '+transfer.reference,
     Number(sourceAfter.balance_cents),timestamp,req.session.adminId||null
    );
 
@@ -8031,7 +8227,7 @@ app.post('/api/admin/independent-account-transfers/:id/execute', adminAuth, (req
      account_id,kind,amount_cents,description,balance_after_cents,created_at,created_by
     ) VALUES(?,'credit',?,?,?,?,?)
    `).run(
-    destination.id,amount,'Virement entrant BID — '+transfer.reference,
+    destination.id,beneficiaryAmount,'Virement entrant BID — '+transfer.reference,
     Number(destinationAfter.balance_cents),timestamp,req.session.adminId||null
    );
 
@@ -8051,17 +8247,25 @@ app.post('/api/admin/independent-account-transfers/:id/execute', adminAuth, (req
    `).run(id,req.session.adminId||null,timestamp);
 
    const messageTitle='Virement interne exécuté';
-   const messageBody=`Le dossier ${transfer.reference} a été exécuté dans cette démonstration interne. Montant : ${(amount/100).toFixed(2)} ${currency}. Ce mouvement ne constitue pas une confirmation de paiement bancaire.`;
+   const messageBody=`Le dossier ${transfer.reference} a été exécuté dans cette démonstration interne. Débit émetteur : ${(sourceAmount/100).toFixed(2)} ${sourceCurrency}. Crédit bénéficiaire : ${(beneficiaryAmount/100).toFixed(2)} ${beneficiaryCurrency}. Taux indicatif : ${transfer.exchange_rate||'1'} (${transfer.exchange_rate_date||'—'}). Ce mouvement ne constitue pas une confirmation de paiement bancaire.`;
 
    db.prepare(`
     INSERT INTO independent_account_messages(
      account_id,related_transfer_id,title,body,language,created_at
     ) VALUES(?,?,?,?, 'fr',?)
-   `).run(destination.id,null,messageTitle,messageBody,timestamp);
+   `).run(destination.id,id,messageTitle,messageBody,timestamp);
 
    return {
     reference:transfer.reference,
-    amount_cents:amount,currency,
+    amount_cents:beneficiaryAmount,
+    currency:beneficiaryCurrency,
+    source_amount_cents:sourceAmount,
+    source_currency:sourceCurrency,
+    beneficiary_amount_cents:beneficiaryAmount,
+    beneficiary_currency:beneficiaryCurrency,
+    exchange_rate:transfer.exchange_rate||'1',
+    exchange_rate_date:transfer.exchange_rate_date||null,
+    exchange_rate_source:transfer.exchange_rate_source||'legacy',
     source_balance_cents:Number(sourceAfter.balance_cents),
     destination_balance_cents:Number(destinationAfter.balance_cents)
    };
@@ -8072,7 +8276,7 @@ app.post('/api/admin/independent-account-transfers/:id/execute', adminAuth, (req
   if(error.message==='TRANSFER_NOT_FOUND')
    return res.status(404).json({error:error.message});
   if(['CONDITIONS_NOT_SATISFIED','SOURCE_ACCOUNT_INACTIVE',
-      'DESTINATION_ACCOUNT_INACTIVE','CURRENCY_MISMATCH',
+      'DESTINATION_ACCOUNT_INACTIVE','CURRENCY_CHANGED',
       'INSUFFICIENT_BALANCE','TRANSFER_ALREADY_PROCESSED',
       'INVALID_AMOUNT'].includes(error.message))
    return res.status(409).json({error:error.message});
@@ -8111,7 +8315,10 @@ app.get('/api/independent-account/portal',independentAccountAuth,(req,res)=>{
 
     const independentOutgoingTransfers=db.prepare(`
       SELECT id,reference,destination_snapshot_json,amount_cents,
-             currency,reason,status,created_at,updated_at,executed_at
+             currency,source_amount_cents,source_currency,
+             beneficiary_amount_cents,beneficiary_currency,
+             exchange_rate,exchange_rate_date,exchange_rate_source,
+             reason,status,created_at,updated_at,executed_at
       FROM independent_account_transfers
       WHERE source_account_id=?
       ORDER BY created_at DESC,id DESC
@@ -8123,6 +8330,8 @@ app.get('/api/independent-account/portal',independentAccountAuth,(req,res)=>{
       return {
         ...t,
         id:t.reference,
+        amount_cents:t.source_amount_cents??t.amount_cents,
+        currency:t.source_currency||t.currency,
         beneficiary_name:destination.holder||destination.reference||'Compte indépendant',
         beneficiary_country:(destination.bank_name||'')+
           (destination.country?' · '+destination.country:''),
@@ -8140,14 +8349,19 @@ app.get('/api/independent-account/portal',independentAccountAuth,(req,res)=>{
 
     const legacyIncomingTransfers=db.prepare(`
       SELECT id,reference,sender_snapshot_json,beneficiary_snapshot_json,
-             amount_cents,currency,reason,condition_text,status,created_at,updated_at
+             amount_cents,currency,source_amount_cents,source_currency,
+             beneficiary_amount_cents,beneficiary_currency,
+             exchange_rate,exchange_rate_date,exchange_rate_source,
+             reason,condition_text,status,created_at,updated_at
       FROM independent_internal_transfers
       WHERE destination_independent_account_id=?
-        AND status IN ('awaiting_conditions','conditions_satisfied','executed','refused')
+        AND status IN ('preparation','awaiting_conditions','conditions_satisfied','executed','refused')
       ORDER BY created_at DESC,id DESC
       LIMIT 100
     `).all(account.id).map(t=>({
       ...t,
+      amount_cents:t.beneficiary_amount_cents??t.amount_cents,
+      currency:t.beneficiary_currency||t.currency,
       transfer_type:'client_to_independent',
       sender:independentTransferSnapshot(t.sender_snapshot_json),
       beneficiary:independentTransferSnapshot(t.beneficiary_snapshot_json)
@@ -8155,10 +8369,13 @@ app.get('/api/independent-account/portal',independentAccountAuth,(req,res)=>{
 
     const independentIncomingTransfers=db.prepare(`
       SELECT id,reference,source_snapshot_json,destination_snapshot_json,
-             amount_cents,currency,reason,condition_text,status,created_at,updated_at
+             amount_cents,currency,source_amount_cents,source_currency,
+             beneficiary_amount_cents,beneficiary_currency,
+             exchange_rate,exchange_rate_date,exchange_rate_source,
+             reason,condition_text,status,created_at,updated_at
       FROM independent_account_transfers
       WHERE destination_account_id=?
-        AND status IN ('awaiting_conditions','conditions_satisfied','executed','refused')
+        AND status IN ('preparation','awaiting_conditions','conditions_satisfied','executed','refused')
       ORDER BY created_at DESC,id DESC
       LIMIT 100
     `).all(account.id).map(t=>{
@@ -8166,6 +8383,8 @@ app.get('/api/independent-account/portal',independentAccountAuth,(req,res)=>{
       const destination=independentAccountTransferSnapshot(t.destination_snapshot_json);
       return {
         ...t,
+        amount_cents:t.beneficiary_amount_cents??t.amount_cents,
+        currency:t.beneficiary_currency||t.currency,
         transfer_type:'independent_to_independent',
         sender:{name:source.holder||source.reference||'Compte indépendant'},
         beneficiary:{

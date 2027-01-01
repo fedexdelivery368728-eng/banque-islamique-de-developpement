@@ -1839,6 +1839,29 @@ function renderAccount(){
  }
  renderMovements();
 }
+function transferExchangeNote(t){
+ if(!t||!t.exchange_rate||t.exchange_rate_source==='legacy')return null;
+ const sourceCurrency=t.source_currency||t.currency;
+ const beneficiaryCurrency=t.beneficiary_currency||t.currency;
+ if(!sourceCurrency||!beneficiaryCurrency)return null;
+ const labels={
+  fr:{rate:'Taux indicatif',date:'Date'},
+  en:{rate:'Indicative rate',date:'Date'},
+  de:{rate:'Indikativer Kurs',date:'Datum'},
+  it:{rate:'Tasso indicativo',date:'Data'}
+ };
+ const lang=labels[currentLanguage]?currentLanguage:'fr';
+ const note=document.createElement('small');
+ note.className='exchange-rate-note';
+ note.style.display='block';
+ note.style.marginTop='4px';
+ note.style.opacity='.75';
+ note.textContent=labels[lang].rate+' : 1 '+sourceCurrency+' = '+
+  String(t.exchange_rate)+' '+beneficiaryCurrency+
+  ' · '+labels[lang].date+' : '+(t.exchange_rate_date||'—');
+ return note;
+}
+
 function renderTransfers(){
  const incoming=$('incomingTransfers');
  if(incoming){
@@ -1852,7 +1875,9 @@ function renderTransfers(){
     cell(tr,t.reference||'—');
     cell(tr,t.sender?.name||'—');
     cell(tr,date(t.created_at));
-    cell(tr,money(t.amount_cents,t.currency));
+    const amountCell=cell(tr,money(t.amount_cents,t.currency));
+    const exchangeNote=transferExchangeNote(t);
+    if(exchangeNote)amountCell.appendChild(exchangeNote);
     const detail=cell(tr,'');
     const reason=document.createElement('div');
     reason.textContent=dt('reasonLabel')+(t.reason||'—');
@@ -1876,7 +1901,9 @@ function renderTransfers(){
   cell(tr,'#'+t.id);
   cell(tr,t.beneficiary_name+' · '+(t.beneficiary_country||''));
   cell(tr,date(t.created_at));
-  cell(tr,money(t.amount_cents,t.currency));
+  const amountCell=cell(tr,money(t.amount_cents,t.currency));
+    const exchangeNote=transferExchangeNote(t);
+    if(exchangeNote)amountCell.appendChild(exchangeNote);
   const td=cell(tr,t.status_label||t.status);
   const badge=document.createElement('span');badge.className='status';
   badge.textContent=t.status_label||t.status;
