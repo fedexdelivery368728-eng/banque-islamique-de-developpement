@@ -1306,6 +1306,8 @@ document.addEventListener('DOMContentLoaded', populateRecipientCountries);
     <select id="iitLanguage" class="input">
      <option value="fr">Français</option>
      <option value="en">English</option>
+     <option value="de">Deutsch</option>
+     <option value="it">Italiano</option>
      <option value="ar">العربية</option>
     </select>
    </label>
@@ -4427,7 +4429,9 @@ async function iaTransferCreate(){
    method:'POST',body:JSON.stringify(payload)
   });
   $('iitMessage').textContent='Dossier créé : '+result.reference+
-   '. Il est encore en préparation et n’est pas visible par le bénéficiaire.';
+   '. Débit prévu : '+iaMoney(result.source_amount_cents,result.source_currency)+
+   ' ; crédit bénéficiaire : '+iaMoney(result.beneficiary_amount_cents,result.beneficiary_currency)+
+   ' ; taux indicatif : '+result.exchange_rate+' ('+result.exchange_rate_date+').';
   $('iitAmount').value='';
   $('iitReason').value='';
   $('iitConditions').value='';
@@ -4477,7 +4481,9 @@ async function iaTransferLoad(){
     t.reference,
     sender,
     beneficiary,
-    iaMoney(t.amount_cents,t.currency),
+    iaMoney(t.source_amount_cents??t.amount_cents,t.source_currency||t.currency)+
+      ' → '+iaMoney(t.beneficiary_amount_cents??t.amount_cents,t.beneficiary_currency||t.currency)+
+      ' | taux '+(t.exchange_rate||'1')+' ('+(t.exchange_rate_date||'—')+')',
     (iitStatusLabels[t.status]||t.status)+' — '+(t.reason||'')
    ];
    cells.forEach(value=>{
@@ -4562,7 +4568,9 @@ async function iaAccountTransferCreate(){
    method:'POST',body:JSON.stringify(payload)
   });
   $('iatMessage').textContent='Dossier créé : '+result.reference+
-   '. Aucun solde n’a été modifié.';
+   '. Débit prévu : '+iaMoney(result.source_amount_cents,result.source_currency)+
+   ' ; crédit bénéficiaire : '+iaMoney(result.beneficiary_amount_cents,result.beneficiary_currency)+
+   ' ; taux indicatif : '+result.exchange_rate+' ('+result.exchange_rate_date+'). Aucun solde n’a été modifié.';
   $('iatAmount').value='';
   $('iatReason').value='';
   $('iatConditions').value='';
@@ -4612,7 +4620,9 @@ async function iaAccountTransferLoad(){
     t.reference+' — '+(t.created_at||''),
     (t.source?.holder||'—')+' — '+(t.source?.reference||''),
     (t.destination?.holder||'—')+' — '+(t.destination?.reference||''),
-    iaMoney(t.amount_cents,t.currency),
+    iaMoney(t.source_amount_cents??t.amount_cents,t.source_currency||t.currency)+
+      ' → '+iaMoney(t.beneficiary_amount_cents??t.amount_cents,t.beneficiary_currency||t.currency)+
+      ' | taux '+(t.exchange_rate||'1')+' ('+(t.exchange_rate_date||'—')+')',
     (t.reason||'')+' — '+(t.condition_text||''),
     iatStatusLabels[t.status]||t.status
    ];

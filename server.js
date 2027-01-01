@@ -7766,7 +7766,7 @@ app.post('/api/admin/independent-internal-transfers', adminAuth, async (req,res)
      amountCents===null||amountCents<=0||
      !reason||!conditionText||
      !['email','sms'].includes(method)||
-     !['fr','en','ar'].includes(language)) {
+     !['fr','en','de','it','ar'].includes(language)) {
     return res.status(400).json({error:'INVALID_TRANSFER_DATA'});
   }
 
@@ -7937,14 +7937,35 @@ app.patch('/api/admin/independent-internal-transfers/:id/status', adminAuth, (re
         const beneficiaryCurrency=transfer.beneficiary_currency||transfer.currency;
         const rate=transfer.exchange_rate||'1';
         const rateDate=transfer.exchange_rate_date||'—';
-        const language=transfer.notification_language||'fr';
-        const title=language==='en'?'New incoming transfer dossier':
-          language==='ar'?'ملف تحويل وارد جديد':'Nouveau dossier de virement entrant';
-        const body=language==='en'
-          ? `Dossier ${transfer.reference}. Sender: ${independentTransferSnapshot(transfer.sender_snapshot_json).name||'—'}. Debited: ${sourceAmount} ${sourceCurrency}. Credited: ${beneficiaryAmount} ${beneficiaryCurrency}. Indicative rate: ${rate} (${rateDate}). Reason: ${transfer.reason}. Conditions: ${transfer.condition_text}. This is a demonstration record, not a bank payment confirmation.`
-          : language==='ar'
-          ? `الملف ${transfer.reference}. المرسل: ${independentTransferSnapshot(transfer.sender_snapshot_json).name||'—'}. المبلغ المخصوم: ${sourceAmount} ${sourceCurrency}. المبلغ المستفيد: ${beneficiaryAmount} ${beneficiaryCurrency}. سعر الصرف الاسترشادي: ${rate} (${rateDate}). السبب: ${transfer.reason}. الشروط: ${transfer.condition_text}. هذا سجل تجريبي وليس تأكيد دفع مصرفي.`
-          : `Dossier ${transfer.reference}. Émetteur : ${independentTransferSnapshot(transfer.sender_snapshot_json).name||'—'}. Débit : ${sourceAmount} ${sourceCurrency}. Crédit bénéficiaire : ${beneficiaryAmount} ${beneficiaryCurrency}. Taux indicatif : ${rate} (${rateDate}). Motif : ${transfer.reason}. Conditions à examiner : ${transfer.condition_text}. Dossier de démonstration, sans confirmation de paiement bancaire.`;
+        const language=['fr','en','de','it','ar'].includes(
+          String(transfer.notification_language||'').toLowerCase()
+        ) ? String(transfer.notification_language).toLowerCase() : 'fr';
+        const senderName=independentTransferSnapshot(transfer.sender_snapshot_json).name||'—';
+
+        const incomingMessages={
+          fr:{
+            title:'Nouveau dossier de virement entrant',
+            body:`Dossier ${transfer.reference}. Émetteur : ${senderName}. Débit : ${sourceAmount} ${sourceCurrency}. Crédit bénéficiaire : ${beneficiaryAmount} ${beneficiaryCurrency}. Taux indicatif : ${rate} (${rateDate}). Motif : ${transfer.reason}. Conditions à examiner : ${transfer.condition_text}. Dossier de démonstration, sans confirmation de paiement bancaire.`
+          },
+          en:{
+            title:'New incoming transfer dossier',
+            body:`Dossier ${transfer.reference}. Sender: ${senderName}. Debited: ${sourceAmount} ${sourceCurrency}. Beneficiary credit: ${beneficiaryAmount} ${beneficiaryCurrency}. Indicative rate: ${rate} (${rateDate}). Reason: ${transfer.reason}. Conditions to review: ${transfer.condition_text}. Demonstration record only, not a bank payment confirmation.`
+          },
+          de:{
+            title:'Neue eingehende Überweisungsakte',
+            body:`Akte ${transfer.reference}. Absender: ${senderName}. Belastung: ${sourceAmount} ${sourceCurrency}. Gutschrift für den Begünstigten: ${beneficiaryAmount} ${beneficiaryCurrency}. Indikativer Wechselkurs: ${rate} (${rateDate}). Verwendungszweck: ${transfer.reason}. Zu prüfende Bedingungen: ${transfer.condition_text}. Demonstrationsakte, keine Bankzahlungsbestätigung.`
+          },
+          it:{
+            title:'Nuovo dossier di bonifico in entrata',
+            body:`Dossier ${transfer.reference}. Mittente: ${senderName}. Addebito: ${sourceAmount} ${sourceCurrency}. Accredito al beneficiario: ${beneficiaryAmount} ${beneficiaryCurrency}. Tasso indicativo: ${rate} (${rateDate}). Causale: ${transfer.reason}. Condizioni da esaminare: ${transfer.condition_text}. Dossier dimostrativo, senza conferma di pagamento bancario.`
+          },
+          ar:{
+            title:'ملف تحويل وارد جديد',
+            body:`الملف ${transfer.reference}. المرسل: ${senderName}. المبلغ المخصوم: ${sourceAmount} ${sourceCurrency}. المبلغ المستفيد: ${beneficiaryAmount} ${beneficiaryCurrency}. سعر الصرف الاسترشادي: ${rate} (${rateDate}). السبب: ${transfer.reason}. الشروط: ${transfer.condition_text}. هذا سجل تجريبي وليس تأكيد دفع مصرفي.`
+          }
+        };
+        const title=incomingMessages[language].title;
+        const body=incomingMessages[language].body;
 
         db.prepare(`
           INSERT INTO independent_account_messages(
@@ -8046,17 +8067,38 @@ app.post('/api/admin/independent-internal-transfers/:id/execute', adminAuth, asy
         'Crédit reçu — virement BID #'+transfer.reference,
         Number(updatedDestination.balance_cents),timestamp,req.session.adminId||null);
 
-      const language=transfer.notification_language;
+      const language=['fr','en','de','it','ar'].includes(
+        String(transfer.notification_language||'').toLowerCase()
+      ) ? String(transfer.notification_language).toLowerCase() : 'fr';
       const rate=transfer.exchange_rate||'1';
       const rateDate=transfer.exchange_rate_date||'—';
-      const messageBody=language==='en'
-        ? `Transfer dossier ${transfer.reference} executed. Debited: ${(sourceAmount/100).toFixed(2)} ${sourceCurrency}. Credited to your account: ${(beneficiaryAmount/100).toFixed(2)} ${beneficiaryCurrency}. Indicative rate: ${rate} (${rateDate}). Reason: ${transfer.reason}. Demonstration record only; not a bank-issued payment confirmation.`
-        : language==='ar'
-        ? `تم تنفيذ ملف التحويل ${transfer.reference}. المبلغ المخصوم: ${(sourceAmount/100).toFixed(2)} ${sourceCurrency}. المبلغ المضاف إلى حسابك: ${(beneficiaryAmount/100).toFixed(2)} ${beneficiaryCurrency}. سعر الصرف الاسترشادي: ${rate} (${rateDate}). سجل تجريبي فقط وليس تأكيد دفع مصرفي.`
-        : `Le dossier ${transfer.reference} a été exécuté. Débit émetteur : ${(sourceAmount/100).toFixed(2)} ${sourceCurrency}. Crédit sur votre compte : ${(beneficiaryAmount/100).toFixed(2)} ${beneficiaryCurrency}. Taux indicatif : ${rate} (${rateDate}). Motif : ${transfer.reason}. Démonstration uniquement, sans confirmation de paiement bancaire.`;
+      const debited=`${(sourceAmount/100).toFixed(2)} ${sourceCurrency}`;
+      const credited=`${(beneficiaryAmount/100).toFixed(2)} ${beneficiaryCurrency}`;
 
-      const messageTitle=language==='en'?'Transfer dossier executed':
-        language==='ar'?'تم تنفيذ ملف التحويل':'Dossier de virement exécuté';
+      const executionMessages={
+        fr:{
+          title:'Dossier de virement exécuté',
+          body:`Le dossier ${transfer.reference} a été exécuté. Débit émetteur : ${debited}. Crédit sur votre compte : ${credited}. Taux indicatif : ${rate} (${rateDate}). Motif : ${transfer.reason}. Démonstration uniquement, sans confirmation de paiement bancaire.`
+        },
+        en:{
+          title:'Transfer dossier executed',
+          body:`Transfer dossier ${transfer.reference} has been processed. Sender debit: ${debited}. Credit to your account: ${credited}. Indicative rate: ${rate} (${rateDate}). Reason: ${transfer.reason}. Demonstration record only, not a bank-issued payment confirmation.`
+        },
+        de:{
+          title:'Überweisungsakte ausgeführt',
+          body:`Die Überweisungsakte ${transfer.reference} wurde bearbeitet. Belastung des Absenders: ${debited}. Gutschrift auf Ihrem Konto: ${credited}. Indikativer Wechselkurs: ${rate} (${rateDate}). Verwendungszweck: ${transfer.reason}. Nur zu Demonstrationszwecken, keine bankseitige Zahlungsbestätigung.`
+        },
+        it:{
+          title:'Dossier di bonifico eseguito',
+          body:`Il dossier ${transfer.reference} è stato elaborato. Addebito al mittente: ${debited}. Accredito sul tuo conto: ${credited}. Tasso indicativo: ${rate} (${rateDate}). Causale: ${transfer.reason}. Solo a scopo dimostrativo, senza conferma bancaria del pagamento.`
+        },
+        ar:{
+          title:'تم تنفيذ ملف التحويل',
+          body:`تمت معالجة ملف التحويل ${transfer.reference}. المبلغ المخصوم: ${debited}. المبلغ المضاف إلى حسابك: ${credited}. سعر الصرف الاسترشادي: ${rate} (${rateDate}). سجل تجريبي فقط وليس تأكيد دفع مصرفي.`
+        }
+      };
+      const messageTitle=executionMessages[language].title;
+      const messageBody=executionMessages[language].body;
 
       db.prepare(`
         INSERT INTO independent_account_messages(
