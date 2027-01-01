@@ -1705,6 +1705,16 @@ function setTheme(bankName){
  text('brandName',bankName||'Espace bancaire');
  text('topBank',bankName||'');
  text('brandMark',mark);
+ const dashboard=$('dashboard');
+ let footer=$('bankCopyright');
+ if(!footer){
+  footer=document.createElement('footer');
+  footer.id='bankCopyright';
+  footer.style.cssText='width:100%;box-sizing:border-box;text-align:center;padding:24px 16px;margin-top:32px;border-top:1px solid rgba(120,140,140,.2);color:#718080;font-size:13px;font-weight:600;letter-spacing:.3px';
+  dashboard.appendChild(footer);
+ }
+ footer.textContent='© 2026 '+(bankName||'Espace bancaire');
+
 }
 async function loadAccount(){
  accountData=await request('/api/independent-account/me');
