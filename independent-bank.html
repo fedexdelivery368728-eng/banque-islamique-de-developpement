@@ -1136,7 +1136,7 @@ const languageTexts={
   info:'KONTOINFORMATIONEN',alerts:'Benachrichtigungen',
   documentsTitle:'IHRE DOKUMENTE',documentsSubtitle:'Interne Dokumente für Ihren Bereich',
   download:'Herunterladen',personal:'IHRE ANGABEN',
-  profileSubtitle:'Persönliche Angaben in Ihrer BID-Akte',
+  profileSubtitle:'Persönliche Angaben in Ihrer Akte',
   noMovements:'Keine Kontobewegungen erfasst.',
   noTransfers:'Keine Überweisungen zu diesem Konto vorhanden.',
   noNotifications:'Keine Benachrichtigungen vorhanden.',
@@ -1208,7 +1208,7 @@ const languageTexts={
   info:'ACCOUNT INFORMATION',alerts:'Notifications',
   documentsTitle:'YOUR DOCUMENTS',documentsSubtitle:'Your account documents and statements',
   download:'Download',personal:'YOUR INFORMATION',
-  profileSubtitle:'Personal information recorded in your BID file',
+  profileSubtitle:'Personal information recorded in your file',
   noMovements:'No transactions recorded.',
   noTransfers:'No transfers associated with this account.',
   noNotifications:'No notifications recorded.',
@@ -1341,11 +1341,11 @@ function applyLanguage(lang){
     ['PAIEMENTS','Suivi des paiements','Suivi des virements'],
     ['NOTIFICATIONS','Notifications','Informations relatives aux mouvements enregistrés'],
     ['DOCUMENTS','Documents','Documents  et relevés de compte'],
-    ['PROFIL','Profil personnel','Informations enregistrées dans votre dossier BID']
+    ['PROFIL','Profil personnel','Informations enregistrées dans votre dossier']
    ],
    it:[
     ['CONTI E CARTE','Conti e carte','Coordinate del conto · Funzioni delle carte non attivate'],
-    ['ATTIVITÀ','Attività del conto','Movimenti registrati nel sistema BID'],
+    ['ATTIVITÀ','Attività del conto','Movimenti registrati nel sistema'],
     ['PAGAMENTI','Riepilogo pagamenti','Consultazione dei bonifici registrati'],
     ['NOTIFICHE','Notifiche','Informazioni sui movimenti registrati'],
     ['DOCUMENTI','Documenti','Documenti interni ed estratti conto'],
@@ -1482,45 +1482,39 @@ const dynamicTexts={
   noMovements:'Aucun mouvement enregistré.',
   noTransfers:'Aucun virement associé à ce compte.',
   noNotifications:'Aucune notification enregistrée.',
-  notProvided:'Non renseigné',holder:'Titulaire',reference:'Référence',
+  notProvided:'Non renseigné',holder:'Titulaire',
   bank:'Banque',country:'Pays',currency:'Devise',balance:'Solde',
-  opened:'Date d’ouverture',status:'Statut du compte',bankAddress:'Adresse de la banque',
-  iban:'IBAN',bic:'BIC / SWIFT',rib:'RIB',
-  accountNumber:'Numéro de compte',bankCode:'Code banque',branchCode:'Code agence',
-  ribKey:'Clé RIB',transit:'Transit bancaire',institution:'Institution bancaire',
+  status:'Statut du compte',bankAddress:'Adresse de la banque',
+  iban:'IBAN',bic:'BIC / SWIFT',
   fullName:'Nom complet',email:'Adresse e-mail',phone:'Téléphone',
   address:'Adresse',accountCountry:'Pays du compte',accountReference:'Référence du compte',
-  welcome:'Bienvenue, ',balanceReference:'Référence interne : '
+  welcome:'Bienvenue, ',: '
  },
  it:{
   opening:'Apertura',credit:'Accredito',debit:'Addebito',
   noMovements:'Nessun movimento registrato.',
   noTransfers:'Nessun bonifico associato a questo conto.',
   noNotifications:'Nessuna notifica registrata.',
-  notProvided:'Non indicato',holder:'Intestatario',reference:'Riferimento',
+  notProvided:'Non indicato',holder:'Intestatario',
   bank:'Banca indicata',country:'Paese',currency:'Valuta',balance:'Saldo registrato',
-  opened:'Data di apertura',status:'Stato del conto',bankAddress:'Indirizzo della banca',
-  iban:'IBAN',bic:'BIC / SWIFT',rib:'RIB',
-  accountNumber:'Numero di conto',bankCode:'Codice banca',branchCode:'Codice filiale',
-  ribKey:'Chiave RIB',transit:'Transito bancario',institution:'Numero istituto',
+  status:'Stato del conto',bankAddress:'Indirizzo della banca',
+  iban:'IBAN',bic:'BIC / SWIFT',
   fullName:'Nome completo',email:'Indirizzo e-mail',phone:'Telefono',
   address:'Indirizzo',accountCountry:'Paese del conto',accountReference:'Riferimento del conto',
-  welcome:'Benvenuto, ',balanceReference:'Riferimento interno: '
+  welcome:'Benvenuto, ': '
  },
  en:{
   opening:'Opening',credit:'Credit',debit:'Debit',
   noMovements:'No transactions recorded.',
   noTransfers:'No transfers associated with this account.',
   noNotifications:'No notifications recorded.',
-  notProvided:'Not provided',holder:'Account holder',reference:'reference',
+  notProvided:'Not provided',holder:'Account holder',
   bank:'Registered bank',country:'Country',currency:'Currency',balance:'Recorded balance',
-  opened:'Opening date',status:'Account status',bankAddress:'Bank address',
-  iban:'IBAN',bic:'BIC / SWIFT',rib:'RIB',
-  accountNumber:'Account number',bankCode:'Bank code',branchCode:'Branch code',
-  ribKey:'RIB key',transit:'Bank transit',institution:'Institution number',
+  status:'Account status',bankAddress:'Bank address',
+  iban:'IBAN',bic:'BIC / SWIFT',
   fullName:'Full name',email:'Email address',phone:'Phone',
   address:'Address',accountCountry:'Account country',accountReference:'Account reference',
-  welcome:'Welcome, ',balanceReference:'Internal reference: '
+  welcome:'Welcome, ',: '
  }
 };
 function dt(key){
